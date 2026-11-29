@@ -1,0 +1,52 @@
+"""ChessFlow crop loader (no pixels): Yunker's, with the Hugging Face dataset's splits."""
+
+import json
+
+import pytest
+
+from camera_chess.chessqueries.core import Split
+from camera_chess.chessqueries.data import ChessFlow, DatasetName
+from camera_chess.chessqueries.data.base import DATASET_REGISTRY
+from camera_chess.videos import make_hf_dataset
+
+FEN = "3b4/3B2k1/5pb1/p1pN3p/P1P1P2P/1P3K2/8/8"
+
+
+def _crops(root, splits):
+    (root / "images" / "train").mkdir(parents=True)
+    annotations = []
+    for i, split in enumerate(splits):
+        image = f"images/train/chessflow_v{i}_001000.jpg"
+        (root / image).write_bytes(b"crop")
+        annotations.append(
+            {"image": image, "fen": FEN, "split": split, "group": f"chessflow/v{i}", "box": [10, 20, 300, 200]}
+        )
+    (root / "annotations.json").write_text(json.dumps(annotations))
+    return annotations
+
+
+def test_registered():
+    assert DATASET_REGISTRY[DatasetName.CHESSFLOW] is ChessFlow
+
+
+def test_loads_each_split(tmp_path):
+    _crops(tmp_path, ["train", "train", "val", "test"])
+    ds = ChessFlow(tmp_path)
+    assert ds.splits == (Split.TRAIN, Split.VAL, Split.TEST)
+    sizes = {split: len(ds.torch_dataset(split).samples) for split in ds.splits}
+    assert sizes == {Split.TRAIN: 2, Split.VAL: 1, Split.TEST: 1}
+
+
+def test_refuses_crops_without_their_splits(tmp_path):
+    _crops(tmp_path, ["train", "train"])
+    with pytest.raises(ValueError, match="make_hf_dataset"):
+        ChessFlow(tmp_path)
+
+
+def test_the_dataset_splits_are_written_to_the_crops_by_video(tmp_path, monkeypatch):
+    monkeypatch.setattr(make_hf_dataset, "SOURCE", make_hf_dataset.SOURCES["chessflow"])
+    annotations = _crops(tmp_path, ["train", "train", "train"])
+    splits = {"train": [{"video_id": "v0"}], "validation": [{"video_id": "v1"}], "test": [{"video_id": "v2"}]}
+    make_hf_dataset.write_crop_splits(tmp_path, annotations, splits)
+    written = json.loads((tmp_path / "annotations.json").read_text())
+    assert [a["split"] for a in written] == ["train", "val", "test"]

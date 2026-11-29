@@ -133,6 +133,13 @@ def main() -> None:
         help="How far outside the board, in squares, an anchor can fall and still count as on it",
     )
     parser.add_argument(
+        "--bottom-margin",
+        type=float,
+        default=0.25,
+        help="Also drop pieces whose box bottom falls more than this many squares outside the board, "
+        "as captured pieces beside it do",
+    )
+    parser.add_argument(
         "--test-fraction", type=float, default=0.12, help="Share of videos (not frames) held out as the test split"
     )
     parser.add_argument(
@@ -144,7 +151,7 @@ def main() -> None:
     parser.add_argument(
         "--second-opinion",
         type=Path,
-        default=get_config().labels_root / "chessq_ft_predictions.json",
+        default=get_config().labels_root / "chessq_ft_v11_predictions.json",
         help="Predictions from a model fine-tuned on this dataset, which can keep a group or frame "
         "that --predictions drops, outside the test split (which they would bias)",
     )
@@ -173,7 +180,9 @@ def main() -> None:
                 skipped["excluded"] += 1
             elif not has_xcorners(name, split, args.root):
                 skipped["no xcorners"] += 1
-            elif (frame := load_frame(name, split, args.root, args.anchor_ratio, args.margin)) is None:
+            elif (
+                frame := load_frame(name, split, args.root, args.anchor_ratio, args.margin, args.bottom_margin)
+            ) is None:
                 skipped["alignment or grid fit failed"] += 1
             else:
                 frames.append(frame)

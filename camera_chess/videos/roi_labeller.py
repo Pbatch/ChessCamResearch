@@ -1,9 +1,11 @@
 """Serves a page for drawing each video's board boxes, and saves them to video_config.yaml.
 
 `roi` is the 3D board as [x, y, width, height] in video pixels. The 2D board (`overlay_roi`) is found by a
-script, so this tool only shows it and never saves it. A video can instead be marked `unusable: true`, e.g. when the board can't be seen.
+script (find_overlay), so this tool only shows it and never saves it, unless run with --overlay for the videos the
+script can't box, when either can be drawn. A video can instead be marked `unusable: true`, e.g. when the board can't
+be seen.
 
-Usage: python -m camera_chess.videos.roi_labeller [--port 8000], then open http://localhost:8000
+Usage: python -m camera_chess.videos.roi_labeller [--port 8000] [--overlay], then open http://localhost:8000
 """
 
 import argparse
@@ -18,6 +20,8 @@ from camera_chess.videos.config import config_path, load_all, save_all
 
 PAGE_PATH = Path(__file__).with_name("roi_labeller.html")
 ROI_KEYS = ("roi",)
+# Drawn when the server runs with --overlay
+OVERLAY_KEYS = ("overlay_roi",)
 
 
 def find_videos():
@@ -26,7 +30,8 @@ def find_videos():
     videos = []
     data_root = get_config().DATA_ROOT
     for path in sorted(data_root.glob("*/*/video.*")):
-        if path.suffix == ".json":
+        # .part/.ytdl are yt-dlp downloads still in progress
+        if path.suffix in (".json", ".part", ".ytdl"):
             continue
         dataset = path.parent.relative_to(data_root).as_posix()
         info_path = path.with_name("video.info.json")
@@ -46,10 +51,10 @@ def find_videos():
     return videos
 
 
-def save_labels(dataset, labels):
+def save_labels(dataset, labels, keys=ROI_KEYS):
     config = load_all()
     d = config.setdefault(dataset, {})
-    for k in ROI_KEYS:
+    for k in keys:
         if labels.get(k) is not None:
             d[k] = [round(v) for v in labels[k]]
     if labels.get("unusable") is True:
@@ -57,14 +62,19 @@ def save_labels(dataset, labels):
     elif labels.get("unusable") is False:
         d.pop("unusable", None)
     save_all(config)
-    logger.info(f"Saved {dataset}: { ({k: d.get(k) for k in (*ROI_KEYS, 'unusable')}) }")
+    logger.info(f"Saved {dataset}: { ({k: d.get(k) for k in (*keys, 'unusable')}) }")
 
 
 class Handler(LocalHandler):
+    # Whether the 2D box can be drawn and saved too
+    overlay = False
+
     def do_GET(self):
         path = self.route
         if path == "/":
             self.send_page(PAGE_PATH)
+        elif path == "/api/settings":
+            self.send_json({"overlay": self.overlay})
         elif path == "/api/videos":
             self.send_json([{k: v for k, v in video.items() if k != "path"} for video in find_videos()])
         elif path.startswith("/video/"):
@@ -85,16 +95,23 @@ class Handler(LocalHandler):
         if body["dataset"] not in {video["dataset"] for video in find_videos()}:
             self.send_error(404)
             return
-        save_labels(body["dataset"], body)
+        save_labels(body["dataset"], body, ROI_KEYS + OVERLAY_KEYS if self.overlay else ROI_KEYS)
         self.send_json({"ok": True})
 
 
-def main(port):
-    serve(Handler, port, f"Labelling {len(find_videos())} videos, saving to {config_path()}", host="localhost")
+def main(port, overlay=False):
+    Handler.overlay = overlay
+    boxes = "3D and 2D boxes" if overlay else "3D boxes"
+    serve(
+        Handler, port, f"Labelling {boxes} of {len(find_videos())} videos, saving to {config_path()}", host="localhost"
+    )
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--port", "-p", type=int, default=8000)
+    parser.add_argument(
+        "--overlay", action="store_true", help="also draw the 2D box, for videos find_overlay can't box"
+    )
     args = parser.parse_args()
-    main(args.port)
+    main(args.port, args.overlay)

@@ -30,6 +30,10 @@ class DatasetName(str, Enum):
     DIGITIZER = "digitizer"
     FENIT = "fenit"
     SAMRYAN = "samryan"
+    CHESSFLOW = "chessflow"
+    MADD_CHESS_CLUB = "madd_chess_club"
+    CHARLOTTE_CHESS = "charlotte_chess"
+    CHESSBASE_INDIA = "chessbase_india"
 
 
 @dataclass

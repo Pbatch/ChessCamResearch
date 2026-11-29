@@ -1,5 +1,5 @@
 """Pack the datasets (ChessReD, ChessCog, ChessCam, SLCC, synthetic, Yunker, CVChess, Digitizer, Fenit,
-Samryan) into one tar with smaller images.
+Samryan, ChessFlow) into one tar with smaller images.
 
 Images whose shorter side exceeds --max-side are shrunk to it (aspect kept) and every image is
 stored as JPEG, so the tar holds no more pixels than training at that resolution uses: the
@@ -46,6 +46,11 @@ DATASETS: dict[str, tuple[str, ...]] = {
     "digitizer": ("digitizer/images", "digitizer/annotations.json"),
     "fenit": ("fenit/images", "fenit/annotations.json"),
     "samryan": ("samryan/images", "samryan/annotations.json"),
+    # As Yunker's, from ChessFlow's videos; make_hf_dataset --source chessflow writes their splits
+    "chessflow": ("chessflow_crops",),
+    "madd_chess_club": ("madd_chess_club_crops",),
+    "charlotte_chess": ("charlotte_chess_crops",),
+    "chessbase_india": ("chessbase_india_crops",),
 }
 IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png"}
 

@@ -54,6 +54,26 @@ class Settings(BaseSettings):
         return self.DATA_ROOT / "yunker_crops"
 
     @property
+    def chessflow_root(self) -> Path:
+        # Crops of ChessFlow videos, made the same way (camera_chess/videos/make_training_data.py)
+        return self.DATA_ROOT / "chessflow_crops"
+
+    @property
+    def madd_chess_club_root(self) -> Path:
+        # Crops of Meltham & Denby Dale Chess Club videos (camera_chess/videos/make_training_data.py)
+        return self.DATA_ROOT / "madd_chess_club_crops"
+
+    @property
+    def charlotte_chess_root(self) -> Path:
+        # Crops of Charlotte Chess Center videos (camera_chess/videos/make_training_data.py)
+        return self.DATA_ROOT / "charlotte_chess_crops"
+
+    @property
+    def chessbase_india_root(self) -> Path:
+        # Crops of ChessBase India videos (camera_chess/videos/make_training_data.py)
+        return self.DATA_ROOT / "chessbase_india_crops"
+
+    @property
     def digitizer_root(self) -> Path:
         # Crops built from the Realtime-Chess-Digitizer games (camera_chess/chessqueries/data/digitizer.py)
         return self.DATA_ROOT / "digitizer"

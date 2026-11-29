@@ -26,6 +26,7 @@ its square, until the pawn was swapped for the new piece, or until the square ne
 The games scored by the tracker replay in CameraChessWeb (data/yunker/benchmark.txt) are never used.
 
 Usage: python -m camera_chess.videos.make_training_data -d yunker/D81hFXZ0Cp4 [-d ...] [-u ...] [--out data/yunker_crops]
+       [--offset -0.3]
 -u uses a dataset's labels without MODEL's check, e.g. one an earlier build checked with another model.
        python -m camera_chess.videos.make_training_data --measure-offset -d yunker/LEYxdEWJXCg [-d ...]
 Writes the crops to <out>/images/train/ and annotations.json (image, fen, split, group, box, time,
@@ -329,7 +330,10 @@ if __name__ == "__main__":
     parser.add_argument("--out", type=Path, default=get_config().DATA_ROOT / "yunker_crops")
     parser.add_argument("--measure-offset", action="store_true")
     parser.add_argument("--add", action="store_true", help="keep the other datasets already in --out")
+    # e.g. -0.1 for ChessFlow (data/chessflow), from --measure-offset on 9810 moves of 115 videos
+    parser.add_argument("--offset", type=float, default=OFFSET, help="seconds the board changes after the overlay")
     args = parser.parse_args()
+    OFFSET = args.offset
     if args.measure_offset:
         measure_offset(args.dataset)
     else:

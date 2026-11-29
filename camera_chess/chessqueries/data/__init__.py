@@ -20,12 +20,16 @@ from camera_chess.chessqueries.data.base import (
 )
 
 if TYPE_CHECKING:
+    from camera_chess.chessqueries.data.charlotte_chess import CharlotteChess
+    from camera_chess.chessqueries.data.chessbase_india import ChessBaseIndia
     from camera_chess.chessqueries.data.chesscam import ChessCam
     from camera_chess.chessqueries.data.chesscog import ChessCog
+    from camera_chess.chessqueries.data.chessflow import ChessFlow
     from camera_chess.chessqueries.data.chessred import ChessReD
     from camera_chess.chessqueries.data.cvchess import CVChess, Viewpoint
     from camera_chess.chessqueries.data.digitizer import Digitizer
     from camera_chess.chessqueries.data.fenit import Fenit
+    from camera_chess.chessqueries.data.madd_chess_club import MaDDChessClub
     from camera_chess.chessqueries.data.samryan import Samryan
     from camera_chess.chessqueries.data.slcc import SLCC
     from camera_chess.chessqueries.data.synthetic import Synthetic
@@ -33,13 +37,17 @@ if TYPE_CHECKING:
 
 # Exported name -> module that defines it
 _LAZY = {
+    "CharlotteChess": "charlotte_chess",
+    "ChessBaseIndia": "chessbase_india",
     "ChessCam": "chesscam",
+    "ChessFlow": "chessflow",
     "ChessCog": "chesscog",
     "ChessReD": "chessred",
     "CVChess": "cvchess",
     "Viewpoint": "cvchess",
     "Digitizer": "digitizer",
     "Fenit": "fenit",
+    "MaDDChessClub": "madd_chess_club",
     "Samryan": "samryan",
     "SLCC": "slcc",
     "Synthetic": "synthetic",
@@ -60,15 +68,19 @@ __all__ = [
     "BoardImageDataset",
     "BoardSample",
     "CVChess",
+    "CharlotteChess",
+    "ChessBaseIndia",
     "ChessCam",
     "ChessCog",
     "ChessDataset",
+    "ChessFlow",
     "ChessReD",
     "DatasetCompleteness",
     "DatasetIncompleteError",
     "DatasetName",
     "Digitizer",
     "Fenit",
+    "MaDDChessClub",
     "Samryan",
     "Synthetic",
     "Viewpoint",

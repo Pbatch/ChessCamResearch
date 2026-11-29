@@ -28,3 +28,5 @@
 .pytest_cache/
 
 node_modules/
+scripts/tracking_benchmark/node_modules/
+scripts/chessq_test/crops/

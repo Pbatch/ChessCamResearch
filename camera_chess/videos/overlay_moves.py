@@ -9,7 +9,10 @@ not hard labels, stops one confidently misread piece from picking the wrong move
 Only frames that a reachable position explains are used: the current one, one or two legal moves on, or the start
 position. Anything else, such as the camera view or the wall once the overlay is taken away, is ignored.
 
-Usage: python -m camera_chess.videos.overlay_moves -d yunker/Br8Y3kCJRCs [-d ...]
+Usage: python -m camera_chess.videos.overlay_moves -d yunker/Br8Y3kCJRCs [-d ...] [--repaint]
+--repaint paints the overlay's square colours as Yunker's first (find_overlay.repaint), as on darker boards, like
+some on ChessFlow, white pieces on dark squares are read as black. --classifier lite reads the boards with
+ChessQ Lite instead (LiteClassifier), which doesn't make that mistake but is much slower. [--jobs 4]
 Writes gt.pgn and overlay_moves.json (with each move's time) to the dataset. A new game starts whenever the start
 position comes back, and a video of several games is cut into a dataset per game, `<dataset>_game_N` (see write).
 
@@ -24,6 +27,7 @@ import argparse
 import copy
 import itertools
 import json
+import multiprocessing
 import queue
 import re
 import subprocess
@@ -36,8 +40,17 @@ from loguru import logger
 
 from camera_chess.config import get_config
 from camera_chess.videos import ffmpeg
-from camera_chess.videos.chessvision_3lc import BATCH, SQUARE, SYMBOLS, UNKNOWN, SquareClassifier
+from camera_chess.videos.chessvision_3lc import (
+    BATCH,
+    MIN_CONFIDENCE,
+    MIN_PROBABILITY,
+    SQUARE,
+    SYMBOLS,
+    UNKNOWN,
+    SquareClassifier,
+)
 from camera_chess.videos.config import load_all, load_config, save_all, video_path
+from camera_chess.videos.find_overlay import palette_at, repaint
 
 SIZE = 8 * SQUARE
 # Frames read per second of video
@@ -61,16 +74,17 @@ LEAD_IN = 3.0
 READ_AHEAD = 32
 
 
-def read_frames(path, roi):
+def read_frames(path, roi, palette=None):
     """Yields (time, SIZE x SIZE x 3 crop of the overlay) at FPS, read on a thread, so ffmpeg keeps decoding while the
-    classifier runs instead of waiting on a full pipe (a frame is far bigger than the pipe's buffer)"""
+    classifier runs instead of waiting on a full pipe (a frame is far bigger than the pipe's buffer). With a palette
+    (find_overlay.PALETTES), its square colours are painted as Yunker's."""
     frames = queue.Queue(maxsize=READ_AHEAD)
     errors = []
 
     def read():
         try:
-            for item in ffmpeg.read_frames(path, roi, SIZE, FPS):
-                frames.put(item)
+            for t, frame in ffmpeg.read_frames(path, roi, SIZE, FPS):
+                frames.put((t, repaint(frame, palette) if palette else frame))
         except Exception as error:  # noqa: BLE001 - re-raised below, on the caller's thread
             errors.append(error)
         finally:
@@ -83,9 +97,9 @@ def read_frames(path, roi):
         raise errors[0]
 
 
-def classified(path, roi, classifier):
+def classified(path, roi, classifier, palette=None):
     """Yields (time, each square's label, log-probabilities) for each frame, classified BATCH frames at a time"""
-    for batch in itertools.batched(read_frames(path, roi), BATCH):
+    for batch in itertools.batched(read_frames(path, roi, palette), BATCH):
         times, frames = zip(*batch)
         labels, log_probs = classifier.classify_batch(np.stack(frames))
         yield from zip(times, labels, log_probs)
@@ -112,23 +126,44 @@ def mismatches(observed, expected):
     return ((observed != expected) & (observed != UNKNOWN)).sum(axis=-1)
 
 
+def after_replies(board, before, replies):
+    """The placement after each reply, as a (len(replies), 64) array, from the placement `before` them: each reply moves
+    a piece (promoting it), and a castle its rook or an en passant capture removes the pawn taken. Much quicker than
+    pushing every reply and reading its board."""
+    rows = np.arange(len(replies))
+    after = np.tile(before, (len(replies), 1))
+    origins = np.array([m.from_square for m in replies], dtype=int)
+    pieces = before[origins]
+    for i, move in enumerate(replies):
+        if move.promotion:
+            pieces[i] = SYMBOLS.index(chess.Piece(move.promotion, board.turn).symbol())
+        if board.is_castling(move):
+            rank = chess.square_rank(move.from_square)
+            files = (7, 5) if chess.square_file(move.to_square) > chess.square_file(move.from_square) else (0, 3)
+            rook_from, rook_to = (chess.square(f, rank) for f in files)
+            after[i, rook_to], after[i, rook_from] = before[rook_from], 0
+        elif board.is_en_passant(move):
+            after[i, chess.square(chess.square_file(move.to_square), chess.square_rank(move.from_square))] = 0
+    after[rows, [m.to_square for m in replies]] = pieces
+    after[rows, origins] = 0
+    return after
+
+
 def candidates(board):
-    """Move lists one or two moves on, and their placements as an (N, 64) array"""
+    """Move lists one or two moves on, and their placements as an (N, 64) array. Only the first moves are pushed, and
+    the replies' placements patched from theirs (see after_replies), as pushing and reading ~1000 boards is slow."""
     moves, placements = [], []
     for move1 in board.legal_moves:
         board.push(move1)
-        moves.append([move1])
-        placements.append(placement(board))
-        for move2 in board.legal_moves:
-            board.push(move2)
-            moves.append([move1, move2])
-            placements.append(placement(board))
-            board.pop()
+        before = placement(board)
+        replies = list(board.legal_moves)
+        moves += [[move1], *([move1, move2] for move2 in replies)]
+        placements += [before[None], after_replies(board, before, replies)] if replies else [before[None]]
         board.pop()
-    return moves, np.array(placements, dtype=int).reshape(-1, 64)
+    return moves, np.concatenate(placements).astype(int) if placements else np.zeros((0, 64), dtype=int)
 
 
-def track(path, roi, classifier):
+def track(path, roi, classifier, palette=None):
     """Games from the overlay, starting a new one whenever the start position comes back. Each game has the `start`
     time its start position was first seen, its moves as (time, uci) and `end_mismatches`, the squares its last
     explained frame disagrees with the final position on, which is 0 unless a move was still waiting to be seen for
@@ -145,7 +180,7 @@ def track(path, roi, classifier):
         if games:
             games[-1]["end_mismatches"] = int(mismatches(last, placement(board)))
 
-    for t, observed, log_probs in classified(path, roi, classifier):
+    for t, observed, log_probs in classified(path, roi, classifier, palette):
         if (observed != UNKNOWN).sum() < MIN_KNOWN:
             continue
         if mismatches(observed, start) <= START_MISMATCHES and (board is None or len(board.move_stack) > 1):
@@ -300,12 +335,123 @@ def write(dataset, games):
     save_all(load_all() | parts)
 
 
-def main(datasets):
-    for dataset in datasets:
-        config = load_config(dataset)
-        path = video_path(dataset)
-        classifier = SquareClassifier()
-        games = track(path, config["overlay_roi"], classifier)
+class LiteClassifier:
+    """ChessQ Lite V6 on TensorRT, read like the square classifier: it
+    reads whole 2D boards too, and unlike the square classifier doesn't take white pieces on the dark squares of
+    darker boards for black. About 25 times slower, so for the videos the square classifier can't read."""
+
+    NAME = "chessq-lite-v6-644"
+
+    def __init__(self):
+        from camera_chess.videos.chesscam_model import BATCH as MODEL_BATCH
+        from camera_chess.videos.chesscam_model import ChessCamModel
+
+        models = get_config().MODELS_ROOT
+        self.model = ChessCamModel(models / f"{self.NAME}.onnx", models / f"{self.NAME}.engine")
+        self.batch = MODEL_BATCH
+        self.size = 644
+        # Last classified board crop and its (label, log_probs), to reuse while the 2D overlay stands still
+        self._prev_board: np.ndarray | None = None
+        self._prev_result: tuple[np.ndarray, np.ndarray] | None = None
+
+    @staticmethod
+    def _changed(a: np.ndarray, b: np.ndarray) -> bool:
+        """True if two 2D board crops differ by more than H.264 static-frame jitter (a move changes >=1 square)."""
+        diff = np.abs(a.astype(np.int16) - b.astype(np.int16))
+        return bool(diff.mean() > 1.0 or (diff.max(-1) > 20).mean() > 0.002)
+
+    def classify_batch(self, boards):
+        """As SquareClassifier.classify_batch, from (N, SIZE, SIZE, 3) RGB boards of any N.
+        Only runs the model on frames where the 2D board actually changed from the last classified frame."""
+        import cv2
+
+        run_indices: list[int] = []
+        # Map each slot i to either -1 (use self._prev_result) or index into run_indices
+        source: list[int] = []
+        ref = self._prev_board
+        for i, board in enumerate(boards):
+            if ref is None or self._changed(board, ref):
+                source.append(len(run_indices))
+                run_indices.append(i)
+                ref = board
+            else:
+                source.append(len(run_indices) - 1)
+
+        if run_indices:
+            changed = boards[run_indices]
+            rgba = np.stack([cv2.cvtColor(cv2.resize(b, (self.size, self.size)), cv2.COLOR_RGB2RGBA) for b in changed])
+            probs = np.concatenate(
+                [self.model.probabilities(c) for c in np.array_split(rgba, -(-len(rgba) // self.batch))]
+            )
+            # The model's squares are a8..h1 and its classes SYMBOLS' order; the tracker's squares are a1..h8
+            probs = probs.reshape(-1, 8, 8, len(SYMBOLS))[:, ::-1].reshape(-1, 64, len(SYMBOLS))
+            run_labels = np.where(probs.max(-1) >= MIN_CONFIDENCE, probs.argmax(-1), UNKNOWN)
+            run_log_probs = np.log(np.maximum(probs, MIN_PROBABILITY))
+            self._prev_board = boards[run_indices[-1]]
+            prev_label, prev_log_probs = (
+                self._prev_result if self._prev_result is not None else (run_labels[0], run_log_probs[0])
+            )
+            self._prev_result = (run_labels[-1], run_log_probs[-1])
+        else:
+            assert self._prev_result is not None
+            prev_label, prev_log_probs = self._prev_result
+            return (
+                np.repeat(prev_label[None], len(source), axis=0),
+                np.repeat(prev_log_probs[None], len(source), axis=0),
+            )
+
+        labels = np.stack([prev_label if s < 0 else run_labels[s] for s in source])
+        log_probs = np.stack([prev_log_probs if s < 0 else run_log_probs[s] for s in source])
+        return labels, log_probs
+
+
+CLASSIFIERS = ("3lc", "lite")
+
+
+# The worker process's classifier, built once by start_worker, and whether it repaints the overlay
+worker_classifier = None
+worker_repaint = False
+
+
+def start_worker(repaint=False, classifier="3lc"):
+    global worker_classifier, worker_repaint
+    # Looked up here, not stored with the names, so a test can swap a class
+    worker_classifier = {"3lc": SquareClassifier, "lite": LiteClassifier}[classifier]()
+    worker_repaint = repaint
+
+
+def track_dataset(dataset):
+    """The dataset's games, read with this process's classifier"""
+    path, roi = video_path(dataset), load_config(dataset)["overlay_roi"]
+    palette = palette_at(path, roi) if worker_repaint else None
+    if palette:
+        logger.info(f"{dataset}: repainting the {palette} overlay")
+    return dataset, track(path, roi, worker_classifier, palette)
+
+
+def tracked(datasets, jobs, repaint=False, classifier="3lc"):
+    """(dataset, games) for each dataset as it finishes, `jobs` videos at a time. Each worker process builds its own
+    classifier, which takes a few seconds; four at once read about twice as fast as one, as each mostly waits on
+    ffmpeg decoding."""
+    jobs = min(jobs, len(datasets))
+    if jobs <= 1:
+        start_worker(repaint, classifier)
+        yield from map(track_dataset, datasets)
+        return
+    # Spawned, not forked, as CUDA can't be used in a forked child
+    with multiprocessing.get_context("spawn").Pool(
+        jobs, initializer=start_worker, initargs=(repaint, classifier)
+    ) as pool:
+        yield from pool.imap_unordered(track_dataset, datasets)
+
+
+def main(datasets, jobs=4, repaint=False, classifier="3lc"):
+    if classifier == "lite" and jobs > 1:
+        # Its TensorRT context takes about 2.9 GB, so a second one doesn't fit beside it on a 6 GB GPU
+        logger.info("Reading one video at a time, as ChessQ Lite takes most of the GPU's memory")
+        jobs = 1
+    # Written here, one at a time, as cutting a video of several games saves the shared video_config.yaml
+    for dataset, games in tracked(datasets, jobs, repaint, classifier):
         write(dataset, games)
         for i, game in enumerate(games):
             board = chess.Board()
@@ -323,5 +469,12 @@ def main(datasets):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--dataset", "-d", action="append", required=True)
+    parser.add_argument("--jobs", "-j", type=int, default=4, help="videos read at once, each by its own process")
+    parser.add_argument(
+        "--repaint", action="store_true", help="paint the overlay's square colours as Yunker's, for darker boards"
+    )
+    parser.add_argument(
+        "--classifier", choices=CLASSIFIERS, default="3lc", help="lite: ChessQ Lite, for boards 3lc misreads"
+    )
     args = parser.parse_args()
-    main(args.dataset)
+    main(args.dataset, args.jobs, args.repaint, args.classifier)

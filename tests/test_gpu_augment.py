@@ -93,3 +93,42 @@ def test_datamodule_hook_augments_only_in_training() -> None:
     dm.trainer = Mock(training=True)
     trained, _ = dm.on_after_batch_transfer((x, y), 0)
     assert not torch.allclose(trained, evaluated)
+
+
+def test_square_uint8_skips_resize_when_already_square() -> None:
+    x = _image(96)
+    assert square_uint8(96)(x) is x
+
+
+def test_image_cache_redirects_matching_samples(tmp_path, monkeypatch) -> None:
+    from camera_chess.chessqueries.core import Board
+    from camera_chess.chessqueries.data.base import BoardImageDataset, BoardSample, DatasetName
+    from camera_chess.config import get_config
+
+    data_root = tmp_path / "data"
+    cache_root = tmp_path / "cache"
+    raw_img = data_root / "chesscog" / "render" / "train" / "0001.png"
+    raw_img.parent.mkdir(parents=True)
+    raw_img.write_bytes(b"raw")
+    cached_img = cache_root / "chesscog" / "render" / "train" / "0001.jpg"
+    cached_img.parent.mkdir(parents=True)
+    cached_img.write_bytes(b"cached")
+    uncached_img = data_root / "chesscog" / "render" / "train" / "0002.png"
+    uncached_img.write_bytes(b"raw2")
+
+    monkeypatch.setenv("DATA_ROOT", str(data_root))
+    get_config.cache_clear()
+    try:
+        board = Board.from_fen("8/8/8/8/8/8/8/8")
+        ds = BoardImageDataset(
+            [
+                BoardSample(raw_img, board, DatasetName.CHESSCOG, "1"),
+                BoardSample(uncached_img, board, DatasetName.CHESSCOG, "2"),
+            ]
+        )
+        dm = JointDataModule((), resolution=32, batch_size=2, workers=0, image_cache=cache_root)
+        dm._apply_image_cache([ds])
+        assert ds.samples[0].image_path == cached_img
+        assert ds.samples[1].image_path == uncached_img
+    finally:
+        get_config.cache_clear()

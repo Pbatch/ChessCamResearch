@@ -3,6 +3,7 @@ with a shared per-square classification head."""
 
 from __future__ import annotations
 
+import functools
 import math
 import re
 from dataclasses import dataclass
@@ -44,6 +45,7 @@ def encoder_stride(encoder_name: str) -> int:
     return int(match.group(1)) if match is not None else CNN_STRIDE
 
 
+@functools.lru_cache(maxsize=16)
 def sine_positions(h: int, w: int, dim: int, device: torch.device) -> torch.Tensor:
     """2D sine/cosine position codes, (h*w, dim) row-major, from cell centres in [0, 1], so maps
     of different strides over the same image get matching codes at the same place"""

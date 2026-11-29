@@ -173,6 +173,31 @@ def assign_squares(lattice: np.ndarray, margin: float) -> np.ndarray:
     return squares
 
 
+def piece_squares(
+    boxes: np.ndarray, H: np.ndarray, anchor_ratio: float, margin: float, bottom_margin: float | None = None
+) -> np.ndarray:
+    """Square (file, rank) for each piece box (x0, y0, x1, y1) in image pixels, or (-1, -1) if off the board.
+
+    A piece stands on a point `anchor_ratio` of its box width above the bottom of its box. With `bottom_margin`, a
+    piece also needs the bottom centre of its box within that many squares of the board: a captured piece beside the
+    board can have its anchor inside `margin` but its box bottom well outside, while a piece on the far edge only
+    overshoots with its anchor, its box bottom being nearer the camera."""
+    if not len(boxes):
+        return -np.ones((0, 2), dtype=int)
+    cx = (boxes[:, 0] + boxes[:, 2]) / 2
+    anchors = np.stack([cx, boxes[:, 3] - anchor_ratio * (boxes[:, 2] - boxes[:, 0])], axis=1)
+    squares = assign_squares(cv2.perspectiveTransform(anchors[None].astype(np.float32), H)[0], margin)
+    if bottom_margin is not None:
+        bottoms = cv2.perspectiveTransform(np.stack([cx, boxes[:, 3]], axis=1)[None].astype(np.float32), H)[0]
+        beside = ~np.all((bottoms >= -1 - bottom_margin) & (bottoms <= 7 + bottom_margin), axis=1)
+        if beside.any():
+            # Matched again without them, so a piece they pushed off its nearest square gets it back
+            kept = np.flatnonzero(~beside)
+            squares = -np.ones((len(boxes), 2), dtype=int)
+            squares[kept] = piece_squares(boxes[kept], H, anchor_ratio, margin)
+    return squares
+
+
 ALIGNMENT_CACHE = "xcorner_alignment.json"
 _alignments: dict[str, list | None] | None = None
 _orb = cv2.ORB.create(3000)
@@ -268,7 +293,9 @@ def hand_xcorners(name: str, split: str, root: Path) -> np.ndarray | None:
     return xcorners @ M[:, :2].T + M[:, 2]
 
 
-def load_frame(name: str, split: str, root: Path, anchor_ratio: float, margin: float) -> Frame | None:
+def load_frame(
+    name: str, split: str, root: Path, anchor_ratio: float, margin: float, bottom_margin: float | None = None
+) -> Frame | None:
     image = root / "pieces" / split / "images" / f"{name}.jpg"
     with Image.open(image) as im:
         width, height = im.size
@@ -284,12 +311,7 @@ def load_frame(name: str, split: str, root: Path, anchor_ratio: float, margin: f
         return None
 
     classes, boxes = read_yolo(root / "pieces" / split / "labels" / f"{name}.txt", width, height)
-    # A piece stands on a point some fraction of its box width above the bottom of its box
-    anchors = np.stack(
-        [(boxes[:, 0] + boxes[:, 2]) / 2, boxes[:, 3] - anchor_ratio * (boxes[:, 2] - boxes[:, 0])], axis=1
-    )
-    lattice = cv2.perspectiveTransform(anchors[None].astype(np.float32), H)[0] if len(anchors) else anchors
-    squares = assign_squares(lattice, margin)
+    squares = piece_squares(boxes, H, anchor_ratio, margin, bottom_margin)
     on_board = squares[:, 0] >= 0
 
     prefix = source(name)

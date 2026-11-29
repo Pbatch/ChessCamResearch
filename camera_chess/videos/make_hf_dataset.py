@@ -14,9 +14,15 @@ so it is found by matching the clip's frames to the video's, and cached in data/
 Each frame has a hash of its crop (crop_yunker.dhash), so crop_yunker.py can tell when a download gives other crops:
 make_training_data's crop_hash for train and validation, and of the crop decoded from the video for test.
 
-Usage: python -m camera_chess.videos.make_hf_dataset [--crops data/yunker_crops] [--out data/hf_yunker]
+--source chessflow builds ChessFlow (hf/chessflow) the same way from
+data/chessflow_crops, the videos of ChessFlow (camera_chess.videos.harvest). It has no benchmark
+games, so test is held out by whole video like validation, and its crop script is crop_yunker.py with the names and
+Hub repo changed (see SOURCES), so its crops and crop_hash are made the same way. Each crop's split is written back to
+the crops' annotations.json, for ChessQueries' loader (write_crop_splits).
+
+Usage: python -m camera_chess.videos.make_hf_dataset [--source yunker] [--crops data/yunker_crops] [--out data/hf_yunker]
 Writes <out>/data/{train,validation,test}.jsonl and <out>/games/{train,validation,test}.jsonl, with the card
-(README.md) and crop_yunker.py from hf/yunker-chess beside them.
+(README.md) and the crop script from the source's card folder beside them.
 """
 
 import argparse
@@ -27,6 +33,7 @@ import shutil
 import subprocess
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
+from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
 
@@ -50,7 +57,87 @@ from camera_chess.videos.make_training_data import (
     positions,
 )
 
-CARD_DIR = REPO_ROOT / "hf" / "yunker-chess"
+
+@dataclass(frozen=True)
+class Source:
+    """A channel's videos, as data/<prefix>/<id>, and its dataset's card and crop script"""
+
+    prefix: str
+    card_dir: Path
+    script: str
+    # Seconds the board changes after the overlay shows a move (make_training_data --measure-offset)
+    offset: float
+    # Its test split: the tracker replay's benchmark games (data/yunker/benchmark.txt), or else whole videos held out
+    benchmark: bool
+    # Replacements that make crop_yunker.py this source's crop script, if it has no script of its own
+    script_renames: tuple[tuple[str, str], ...] = ()
+
+
+SOURCES = {
+    "yunker": Source("yunker", REPO_ROOT / "hf" / "yunker-chess", "crop_yunker.py", OFFSET, benchmark=True),
+    "chessflow": Source(
+        "chessflow",
+        REPO_ROOT / "hf" / "chessflow",
+        "crop_chessflow.py",
+        # From --measure-offset on 9810 moves of 115 of its videos
+        -0.1,
+        benchmark=False,
+        script_renames=(
+            ("PBatch23888/yunker-chess", "PBatch23888/chessflow"),
+            ("path/to/yunker-chess", "path/to/chessflow"),
+            ("YunkerChess", "ChessFlow"),
+            ("yunker_crops", "chessflow_crops"),
+            ("crop_yunker.py", "crop_chessflow.py"),
+        ),
+    ),
+    "madd_chess_club": Source(
+        "madd_chess_club",
+        REPO_ROOT / "hf" / "madd-chess-club",
+        "crop_madd_chess_club.py",
+        # From --measure-offset on 646 moves of 10 videos (+0.05s median)
+        0.05,
+        benchmark=False,
+        script_renames=(
+            ("PBatch23888/yunker-chess", "PBatch23888/madd-chess-club"),
+            ("path/to/yunker-chess", "path/to/madd-chess-club"),
+            ("YunkerChess", "MaDD Chess Club"),
+            ("yunker_crops", "madd_chess_club_crops"),
+            ("crop_yunker.py", "crop_madd_chess_club.py"),
+        ),
+    ),
+    "charlotte_chess": Source(
+        "charlotte_chess",
+        REPO_ROOT / "hf" / "charlotte-chess",
+        "crop_charlotte_chess.py",
+        # From --measure-offset on 3259 moves of 41 videos (-0.20s median)
+        -0.2,
+        benchmark=False,
+        script_renames=(
+            ("PBatch23888/yunker-chess", "PBatch23888/charlotte-chess"),
+            ("path/to/yunker-chess", "path/to/charlotte-chess"),
+            ("YunkerChess", "Charlotte Chess Center"),
+            ("yunker_crops", "charlotte_chess_crops"),
+            ("crop_yunker.py", "crop_charlotte_chess.py"),
+        ),
+    ),
+    "chessbase_india": Source(
+        "chessbase_india",
+        REPO_ROOT / "hf" / "chessbase-india",
+        "crop_chessbase_india.py",
+        # From --measure-offset on 673 moves of 11 videos (-0.40s median)
+        -0.4,
+        benchmark=False,
+        script_renames=(
+            ("PBatch23888/yunker-chess", "PBatch23888/chessbase-india"),
+            ("path/to/yunker-chess", "path/to/chessbase-india"),
+            ("YunkerChess", "ChessBase India"),
+            ("yunker_crops", "chessbase_india_crops"),
+            ("crop_yunker.py", "crop_chessbase_india.py"),
+        ),
+    ),
+}
+# The source being built, set by main; Yunker unless --source
+SOURCE = SOURCES["yunker"]
 # Thumbnails a clip's frames are matched to its video's by
 THUMB = (32, 18)
 # Mean difference (0-255) of the best match, above which it isn't trusted. Copied frames match to about 0.2, and the
@@ -67,6 +154,11 @@ DECODE_BATCH = 32
 def parent(group):
     """yunker/<id>_game_N's video, yunker/<id>"""
     return group.split("_game_")[0]
+
+
+def video_id_of(group):
+    """yunker/<id>_game_N's YouTube id, <id>"""
+    return parent(group).removeprefix(f"{SOURCE.prefix}/")
 
 
 def game_number(group):
@@ -113,7 +205,7 @@ def match_start(clip, video):
 
 def cut_starts(groups):
     """{group: the frame of its YouTube video that its first frame is}, 0 unless it is a clip cut from the video"""
-    cache_path = get_config().DATA_ROOT / "yunker" / "cut_starts.json"
+    cache_path = get_config().DATA_ROOT / SOURCE.prefix / "cut_starts.json"
     cached = json.loads(cache_path.read_text()) if cache_path.is_file() else {}
     out = {}
     by_parent = {}
@@ -229,7 +321,7 @@ def game_positions(group):
     """(the seconds the board changed at each move, [(ply, placement, start, end) of each position]) of the group's
     game, in the group's video seconds (see positions)"""
     game = load_game(group)
-    changes = [m + OFFSET for m in game["times"]]
+    changes = [m + SOURCE.offset for m in game["times"]]
     return changes, [(len(board.move_stack), board.board_fen(), start, end) for board, start, end in positions(game)]
 
 
@@ -259,7 +351,7 @@ def rows(annotations, config, hashes):
         # The region cropped: the board region cut off at the frame's edge
         x0, y0, x1, y1 = crop_box(config[group]["roi"], width, height)
         ply, since_move, until_move = move_context(group, a["time"], a["fen"])
-        video_id = parent(group).removeprefix("yunker/")
+        video_id = video_id_of(group)
         out.append(
             {
                 "id": f"{video_id}_{frame:06d}",
@@ -306,7 +398,7 @@ def game_rows(groups, starts):
     for group in sorted(groups):
         game = load_game(group)
         _, fps, _, _ = video_info(parent(group))
-        video_id = parent(group).removeprefix("yunker/")
+        video_id = video_id_of(group)
         frames = [starts[group] + round(t * fps) for t in game["times"]]
         board = chess.Board()
         sans = []
@@ -336,6 +428,21 @@ def game_rows(groups, starts):
     return out
 
 
+# The ChessQueries Split value of each of the dataset's splits
+CROP_SPLITS = {"train": "train", "validation": "val", "test": "test"}
+
+
+def write_crop_splits(crops_dir, annotations, splits):
+    """Writes each crop's split, by its video, into make_training_data's annotations.json, so ChessQueries' loader
+    (camera_chess.chessqueries.data.chessflow) trains, validates and tests on the same videos as the dataset's splits
+    do. make_training_data writes every crop as train, so run this again after it."""
+    by_video = {r["video_id"]: CROP_SPLITS[split] for split, records in splits.items() for r in records}
+    for a in annotations:
+        a["split"] = by_video[video_id_of(a["group"])]
+    (crops_dir / "annotations.json").write_text(json.dumps(annotations, indent=1))
+    logger.info(f"Wrote the splits of {len(annotations)} crops to {crops_dir / 'annotations.json'}")
+
+
 def write_jsonl(path, records):
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w") as f:
@@ -343,7 +450,9 @@ def write_jsonl(path, records):
             f.write(json.dumps(r) + "\n")
 
 
-def main(crops_dir, out_dir):
+def main(crops_dir, out_dir, source="yunker"):
+    global SOURCE
+    SOURCE = SOURCES[source]
     config = load_all()
     trained = json.loads((crops_dir / "annotations.json").read_text())
     if unhashed := sorted({a["group"] for a in trained if "crop_hash" not in a}):
@@ -352,16 +461,26 @@ def main(crops_dir, out_dir):
             "camera_chess.videos.make_training_data on them (--add keeps the others)"
         )
     check_crops(trained, crops_dir, config)
-    test = benchmark_frames()
-    train, validation = hold_out(rows(trained, config, crop_hashes(trained, config)), VALIDATION)
-    splits = {"train": train, "validation": validation, "test": rows(test, config, crop_hashes(test, config))}
+    records = rows(trained, config, crop_hashes(trained, config))
+    if SOURCE.benchmark:
+        test = benchmark_frames()
+        train, validation = hold_out(records, VALIDATION)
+        test_records = rows(test, config, crop_hashes(test, config))
+    else:
+        # Whole videos, VALIDATION of the frames each, for test and then validation
+        test = []
+        rest, test_records = hold_out(records, VALIDATION)
+        train, validation = hold_out(rest, VALIDATION / (1 - VALIDATION))
+    splits = {"train": train, "validation": validation, "test": test_records}
+    if not SOURCE.benchmark:
+        write_crop_splits(crops_dir, trained, splits)
     videos = {split: {r["video_id"] for r in records} for split, records in splits.items()}
     for a, b in [("train", "validation"), ("train", "test"), ("validation", "test")]:
         if shared := videos[a] & videos[b]:
             raise ValueError(f"videos in both {a} and {b}: {sorted(shared)}")
     groups = {a["group"] for a in [*trained, *test]}
     starts = cut_starts(sorted(groups))
-    by_id = {(parent(g).removeprefix("yunker/"), game_number(g)): g for g in groups}
+    by_id = {(video_id_of(g), game_number(g)): g for g in groups}
     for split, records in splits.items():
         write_jsonl(out_dir / "data" / f"{split}.jsonl", records)
         games = sorted({(r["video_id"], r["game"]) for r in records})
@@ -371,14 +490,23 @@ def main(crops_dir, out_dir):
             f"{split}: {len(records)} frames, {positions_} positions, {len(games)} games from "
             f"{len(videos[split])} videos"
         )
-    for name in ("README.md", "crop_yunker.py"):
-        shutil.copy(CARD_DIR / name, out_dir / name)
+    shutil.copy(SOURCE.card_dir / "README.md", out_dir / "README.md")
+    if SOURCE.script_renames:
+        script = (SOURCES["yunker"].card_dir / "crop_yunker.py").read_text()
+        for old, new in SOURCE.script_renames:
+            script = script.replace(old, new)
+        (out_dir / SOURCE.script).write_text(script)
+    else:
+        shutil.copy(SOURCE.card_dir / SOURCE.script, out_dir / SOURCE.script)
     logger.info(f"Wrote {out_dir}")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--crops", type=Path, default=get_config().yunker_root, help="make_training_data's --out")
-    parser.add_argument("--out", type=Path, default=get_config().DATA_ROOT / "hf_yunker")
+    parser.add_argument("--source", choices=SOURCES, default="yunker")
+    parser.add_argument("--crops", type=Path, help="make_training_data's --out (default: data/<source>_crops)")
+    parser.add_argument("--out", type=Path, help="default: data/hf_<source>")
     args = parser.parse_args()
-    main(args.crops, args.out)
+    root = get_config().DATA_ROOT
+    default_crops = get_config().yunker_root if args.source == "yunker" else root / f"{args.source}_crops"
+    main(args.crops or default_crops, args.out or root / f"hf_{args.source}", args.source)

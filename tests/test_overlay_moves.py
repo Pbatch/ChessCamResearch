@@ -28,6 +28,33 @@ def test_candidates_cover_one_and_two_moves():
     assert sum(len(m) == 1 for m in moves) == 20
 
 
+@pytest.mark.parametrize(
+    "fen",
+    [
+        # Castling both ways for both sides, en passant, and promotions with and without a capture
+        "r3k2r/pPpp1ppp/8/3Pp3/8/8/PPP2PpP/R3K2R w KQkq e6 0 1",
+        "r3k2r/1Ppp1ppp/8/8/3pP3/8/PPP2PpP/R3K2R b KQkq e3 0 1",
+        "4k3/1P6/8/8/8/8/6p1/4K3 w - - 0 1",
+        "r2q1rk1/pp2bppp/2n1pn2/3p4/3P4/2NBPN2/PP3PPP/R2Q1RK1 w - - 0 10",
+    ],
+)
+def test_candidates_placements_match_pushing_each_move(fen):
+    board = chess.Board(fen)
+    moves, placements = candidates(board)
+    for ms, p in zip(moves, placements, strict=True):
+        for move in ms:
+            board.push(move)
+        assert p.tolist() == placement(board).tolist(), [m.uci() for m in ms]
+        for _ in ms:
+            board.pop()
+    assert board.fen() == fen
+
+
+def test_candidates_of_a_finished_game_are_empty():
+    moves, placements = candidates(chess.Board("7k/6Q1/6K1/8/8/8/8/8 b - - 0 1"))
+    assert moves == [] and placements.shape == (0, 64)
+
+
 def overlay_of(*ucis):
     board = chess.Board()
     for uci in ucis:
@@ -50,7 +77,7 @@ class FakeClassifier:
 def run(monkeypatch, frames):
     """Tracks frames, one every 1 / FPS seconds"""
     timed = [(n / overlay_moves.FPS, f) for n, f in enumerate(frames)]
-    monkeypatch.setattr(overlay_moves, "read_frames", lambda path, roi: iter(timed))
+    monkeypatch.setattr(overlay_moves, "read_frames", lambda path, roi, palette=None: iter(timed))
     return track("video.mp4", None, FakeClassifier())
 
 
@@ -152,3 +179,28 @@ def test_a_cut_skips_a_keyframe_before_the_last_games_last_move(monkeypatch):
 def test_a_cut_with_no_keyframe_in_reach_is_re_encoded(monkeypatch):
     start, cmd = cut_with_keyframes(monkeypatch, [0.04, 5.04, 10.04], 8.6, None, 6.0, 9.5)
     assert start == 8.6 and "libx264" in cmd
+
+
+def test_one_dataset_is_read_in_this_process_with_one_classifier(monkeypatch):
+    built, written = [], []
+    monkeypatch.setattr(overlay_moves, "SquareClassifier", lambda: built.append(1) or "classifier")
+    monkeypatch.setattr(overlay_moves, "video_path", lambda dataset: f"{dataset}.mp4")
+    monkeypatch.setattr(overlay_moves, "load_config", lambda dataset: {"overlay_roi": [0, 0, 1, 1]})
+    game = {"moves": [(1.0, "e2e4"), (2.0, "e7e5")], "end_mismatches": 0}
+    monkeypatch.setattr(
+        overlay_moves, "track", lambda path, roi, classifier, palette=None: [{**game, "read": (path, classifier)}]
+    )
+    monkeypatch.setattr(overlay_moves, "write", lambda dataset, games: written.append((dataset, games)))
+    overlay_moves.main(["a"], jobs=4)
+    assert built == [1]
+    assert written == [("a", [{**game, "read": ("a.mp4", "classifier")}])]
+
+
+def test_repaint_paints_a_palettes_squares_as_yunkers():
+    from camera_chess.videos import find_overlay
+
+    light, dark = find_overlay.PALETTES["brown"]
+    piece = [250, 250, 250]
+    frame = np.array([[light, dark, piece]], dtype=np.uint8)
+    out = find_overlay.repaint(frame, "brown")
+    assert out.tolist() == [[find_overlay.PALETTES["yunker"][0], find_overlay.PALETTES["yunker"][1], piece]]

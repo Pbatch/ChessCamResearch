@@ -29,28 +29,36 @@ from loguru import logger
 from camera_chess.config import get_config
 from camera_chess.videos.config import load_all, save_all, video_path
 
-LIGHT = np.array([234, 212, 175])
-DARK = np.array([179, 134, 101])
+# (light, dark) square colours of each overlay theme, tried in turn: Yunker's, ChessFlow's, and other OTB channels
+PALETTES = {
+    "yunker": ([234, 212, 175], [179, 134, 101]),
+    "brown": ([200, 168, 120], [128, 92, 56]),
+    "green": ([236, 240, 212], [116, 156, 84]),
+    "bright_green": ([244, 244, 196], [108, 164, 48]),
+    "purple": ([236, 240, 236], [116, 100, 172]),
+    "slate": ([222, 226, 230], [142, 162, 172]),
+    "slate_dark": ([198, 198, 200], [116, 126, 140]),
+}
 # Colour distance counted as a square colour
 TOL = 30
-# Square sizes tried, in pixels (boards of 224 to 384)
-SQUARE_MIN, SQUARE_MAX = 28.0, 48.0
+# Square sizes tried, in pixels (boards of 224 to 448)
+SQUARE_MIN, SQUARE_MAX = 28.0, 56.0
 # Keyframes read, and stretches of them checked for a moved overlay
 FRAMES, STRETCHES = 24, 6
 # Checker score below which there is no board (titles, intros, end screens)
 MIN_SCORE = 0.3
 
 
-def _lut():
+def _lut(light, dark):
     """Sign of each colour quantised to 5 bits a channel, so a frame is classified by a lookup."""
     q = np.arange(32) * 8 + 4
     rgb = np.stack(np.meshgrid(q, q, q, indexing="ij"), -1)
-    light = np.linalg.norm(rgb - LIGHT, axis=-1) < TOL
-    dark = np.linalg.norm(rgb - DARK, axis=-1) < TOL
-    return (light.astype(np.int8) - dark.astype(np.int8)).ravel()
+    is_light = np.linalg.norm(rgb - np.array(light), axis=-1) < TOL
+    is_dark = np.linalg.norm(rgb - np.array(dark), axis=-1) < TOL
+    return (is_light.astype(np.int8) - is_dark.astype(np.int8)).ravel()
 
 
-LUT = _lut()
+LUTS = {name: _lut(light, dark) for name, (light, dark) in PALETTES.items()}
 
 
 def keyframes(path, n=FRAMES):
@@ -102,10 +110,10 @@ def keyframes(path, n=FRAMES):
     return np.frombuffer(raw, np.uint8).reshape(-1, h, w, 3)
 
 
-def signs(frames):
-    """(n, H, W) int8: +1 light square colour, -1 dark, 0 neither."""
+def signs(frames, lut):
+    """(n, H, W) int8: +1 light square colour, -1 dark, 0 neither, for one palette's lookup table."""
     q = (frames >> 3).astype(np.uint16)
-    return LUT[(q[..., 0] << 10) | (q[..., 1] << 5) | q[..., 2]]
+    return lut[(q[..., 0] << 10) | (q[..., 1] << 5) | q[..., 2]]
 
 
 def flips(s, axis):
@@ -195,8 +203,14 @@ def iou(a, b):
 
 
 def find(path):
-    """(overlay_roi or None, why not, checker score)."""
-    sg = signs(keyframes(path))
+    """(overlay_roi or None, why not, checker score, palette name) with the palette that fits best."""
+    frames = keyframes(path)
+    results = [(*find_in(signs(frames, lut)), name) for name, lut in LUTS.items()]
+    return max(results, key=lambda r: (r[0] is not None, r[2]))
+
+
+def find_in(sg):
+    """(overlay_roi or None, why not, checker score) from one palette's sign maps."""
     H, W = sg.shape[1:]
     box, score = fit(sg.mean(0, dtype=np.float32))
     roi = clip(box, W, H) if score >= MIN_SCORE else None  # an overlay that moves can blur below MIN_SCORE
@@ -211,6 +225,24 @@ def find(path):
     if seen:
         return None, f"moves: {roi or 'none'} overall, " + ", ".join(seen), score
     return roi, "" if roi else "no overlay found", score
+
+
+def palette_at(path, roi):
+    """The name of the palette whose squares best fill the board at roi ([x, y, w, h], e.g. drawn by hand)"""
+    frames = keyframes(path)
+    return max(LUTS, key=lambda name: checker_score(signs(frames, LUTS[name]).mean(0, dtype=np.float32), roi))
+
+
+def repaint(frames, palette):
+    """frames (..., 3) uint8 with the palette's square colours painted as Yunker's, which the 2D board's square
+    classifier reads best: on darker boards it reads white pieces on dark squares as black"""
+    q = (frames >> 3).astype(np.uint16)
+    sign = LUTS[palette][(q[..., 0] << 10) | (q[..., 1] << 5) | q[..., 2]]
+    out = frames.copy()
+    light, dark = PALETTES["yunker"]
+    out[sign == 1] = light
+    out[sign == -1] = dark
+    return out
 
 
 def _find(dataset):
@@ -228,7 +260,7 @@ def main(datasets, overwrite, check):
     with ProcessPoolExecutor() as ex:
         results = list(ex.map(_find, datasets))
     ious = []
-    for dataset, (roi, why, score) in zip(datasets, results):
+    for dataset, (roi, why, score, palette) in zip(datasets, results):
         d = config.setdefault(dataset, {})
         if check:
             label = d.get("overlay_roi")
@@ -238,12 +270,12 @@ def main(datasets, overwrite, check):
             else:
                 logger.warning(f"{dataset}: {why}, labelled {label}")
         elif roi is None:
-            logger.warning(f"{dataset}: {why} (score {score:.2f}), draw it by hand")
+            logger.warning(f"{dataset}: {why} (score {score:.2f}, {palette}), draw it by hand")
         elif d.get("overlay_roi") and not overwrite:
             logger.info(f"{dataset}: keeping {d['overlay_roi']}, found {roi}")
         else:
             d["overlay_roi"] = roi
-            logger.info(f"{dataset}: {roi} (score {score:.2f})")
+            logger.info(f"{dataset}: {roi} (score {score:.2f}, {palette})")
     if check and ious:
         ious = np.array(ious)
         logger.info(f"{len(ious)}/{len(datasets)} boxed: median IoU {np.median(ious):.3f}, lowest {ious.min():.3f}")
