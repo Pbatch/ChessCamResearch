@@ -6,6 +6,7 @@ import functools
 import math
 from collections.abc import Callable
 from enum import Enum
+from pathlib import Path
 from typing import cast
 
 import pytorch_lightning as pl
@@ -16,11 +17,12 @@ from torch import nn
 from torch.utils.data import ConcatDataset, DataLoader
 
 from camera_chess.chessqueries.core import NUM_PIECES, Piece, Split
-from camera_chess.chessqueries.data.base import DatasetName, get_dataset
+from camera_chess.chessqueries.data.base import BoardImageDataset, DatasetName, get_dataset
 from camera_chess.chessqueries.data.gpu_augment import GpuAugment, square_uint8
 from camera_chess.chessqueries.data.transforms import Augment, Normalization, build_transform
 from camera_chess.chessqueries.metrics import aggregate
 from camera_chess.chessqueries.models.chessqueries_model import DEFAULT_ENCODER, ChessQueriesModel, HeadType
+from camera_chess.config import get_config
 
 
 class Schedule(str, Enum):
@@ -60,6 +62,33 @@ NUM_CLASSES = NUM_PIECES
 EMPTY_CLASS = int(Piece.EMPTY)
 
 
+def _spatial_attention_map(model: nn.Module, weights: torch.Tensor, size: int | None = None) -> torch.Tensor:
+    """Project a decoder's (B, 64, tokens) cross-attention weights onto a normalised (B, 64, S, S) 2D grid.
+
+    For ViTs, drops prefix tokens and reshapes the patch grid. For CNNs (two stages at strides 16 and 32),
+    spreads the coarser map evenly over its 2x2 cells and adds it to the finer map, preserving all mass.
+    When ``size`` differs from the model's own grid, resamples with area pooling so teacher and student
+    maps at different input resolutions compare on the same 2D grid."""
+    b, q, n = weights.shape
+    w = weights.float()
+    if getattr(model, "is_vit", False):
+        prefix = getattr(getattr(model, "encoder", None), "num_prefix_tokens", 0)
+        w = w[:, :, prefix:]
+        g = round(w.shape[-1] ** 0.5)
+        spatial = w.reshape(b, q, g, g)
+    else:
+        g2 = round((n / 5) ** 0.5)
+        g1 = 2 * g2
+        w1 = w[:, :, : g1 * g1].reshape(b, q, g1, g1)
+        w2 = w[:, :, g1 * g1 :].reshape(b, q, g2, g2)
+        w2_up = w2.repeat_interleave(2, dim=-2).repeat_interleave(2, dim=-1) * 0.25
+        spatial = w1 + w2_up
+    if size is not None and spatial.shape[-1] != size:
+        spatial = nn.functional.interpolate(spatial, size=(size, size), mode="area")
+    spatial = spatial.clamp_min(1e-7)
+    return spatial / spatial.sum(dim=(-2, -1), keepdim=True)
+
+
 def _warmup_cosine_factor(step: int, *, start_step: int, warmup_steps: int, total_steps: int, floor: float) -> float:
     """Per-step LR multiplier in ``[floor, 1]`` for one param group.
 
@@ -87,20 +116,22 @@ class _ValMetricsMixin(pl.LightningModule):
         raise NotImplementedError
 
     def _reset_val_buffers(self) -> None:
-        self._val_preds: list[list[int]] = []
-        self._val_gts: list[list[int]] = []
+        self._val_preds: list[torch.Tensor] = []
+        self._val_gts: list[torch.Tensor] = []
 
     def validation_step(self, batch, batch_idx):
         x, y = batch
         logits = self(x)
         self.log("val_loss", self._loss(logits, y), prog_bar=True, sync_dist=True)
-        self._val_preds.extend(logits.argmax(-1).cpu().tolist())
-        self._val_gts.extend(y.cpu().tolist())
+        self._val_preds.append(logits.argmax(-1).detach())
+        self._val_gts.append(y.detach())
 
     def on_validation_epoch_end(self):
         if not self._val_preds:
             return
-        agg = aggregate(self._val_preds, self._val_gts)
+        preds = torch.cat(self._val_preds).cpu().tolist()
+        gts = torch.cat(self._val_gts).cpu().tolist()
+        agg = aggregate(preds, gts)
         self.log("val_board_acc", agg["board_accuracy"], prog_bar=True)
         self.log("val_per_square_acc", agg["per_square_accuracy"], prog_bar=True)
         self.log("val_wrong_squares", agg["mean_wrong_squares"])
@@ -131,6 +162,7 @@ class JointDataModule(pl.LightningDataModule):
         normalization: Normalization = Normalization.IMAGENET,
         gpu_augment: bool = False,
         all_splits: bool = False,
+        image_cache: Path | None = None,
     ) -> None:
         super().__init__()
         self.sources = tuple(sources)
@@ -144,6 +176,26 @@ class JointDataModule(pl.LightningDataModule):
         if gpu_augment and normalization is not Normalization.IMAGENET:
             raise ValueError("GPU augmentation only implements ImageNet normalization")
         self.gpu_augment = GpuAugment(self.augment) if gpu_augment else None
+        self.image_cache = Path(image_cache) if image_cache is not None else None
+
+    def _apply_image_cache(self, parts: list[BoardImageDataset]) -> None:
+        if self.image_cache is None:
+            return
+        data_root = get_config().DATA_ROOT.resolve()
+        hits = 0
+        total = 0
+        for part in parts:
+            for sample in part.samples:
+                total += 1
+                try:
+                    rel = sample.image_path.resolve().relative_to(data_root)
+                except ValueError:
+                    continue
+                cached = self.image_cache / rel.with_suffix(".jpg")
+                if cached.is_file():
+                    sample.image_path = cached
+                    hits += 1
+        logger.info(f"Pre-resized image cache {self.image_cache}: {hits}/{total} images matched")
 
     def setup(self, stage: str | None = None) -> None:
         train_parts, val_parts = [], []
@@ -166,6 +218,7 @@ class JointDataModule(pl.LightningDataModule):
             train_parts.extend(ds.torch_dataset(split, transform=train_tf) for split in train_splits)
             if has_val:
                 val_parts.append(ds.torch_dataset(Split.VAL, transform=val_tf))
+        self._apply_image_cache(train_parts + val_parts)
         self.train_ds = ConcatDataset(train_parts)
         if self.all_splits:
             self.val_ds = None
@@ -190,6 +243,7 @@ class JointDataModule(pl.LightningDataModule):
             pin_memory=True,
             drop_last=True,
             persistent_workers=self.workers > 0,
+            prefetch_factor=4 if self.workers > 0 else None,
         )
 
     def val_dataloader(self) -> DataLoader | list:
@@ -197,10 +251,11 @@ class JointDataModule(pl.LightningDataModule):
             return []
         return DataLoader(
             self.val_ds,
-            batch_size=self.batch_size,
+            batch_size=self.batch_size * 2,
             num_workers=self.workers,
             pin_memory=True,
             persistent_workers=self.workers > 0,
+            prefetch_factor=4 if self.workers > 0 else None,
         )
 
 
@@ -237,6 +292,9 @@ class LitChessQueriesModel(_ValMetricsMixin, pl.LightningModule):
         teacher: nn.Module | None = None,  # frozen model whose soft labels the student also learns
         distill_weight: float = 1.0,
         distill_temperature: float = 2.0,
+        attn_distill_weight: float = 0.0,  # >0 matches student 2D cross-attention map to teacher's via KL
+        # Batches come at the teacher's larger size when it takes one; the student sees them shrunk to this
+        student_resolution: int | None = None,
     ) -> None:
         super().__init__()
         self.save_hyperparameters(ignore=["teacher"])
@@ -268,8 +326,15 @@ class LitChessQueriesModel(_ValMetricsMixin, pl.LightningModule):
         # save_hyperparameters() stores an AttributeDict; narrow the base's MutableMapping for attribute access.
         return cast(AttributeDict, super().hparams)
 
+    def _resize_for_student(self, x: torch.Tensor) -> torch.Tensor:
+        size = self.hparams.get("student_resolution")
+        if size is not None and x.shape[-1] != size:
+            # Resizing commutes with the per-channel normalisation, so normalised batches resize as images would
+            return nn.functional.interpolate(x, size=(size, size), mode="bilinear", antialias=True, align_corners=False)
+        return x
+
     def forward(self, x):
-        return self.model(x)
+        return self.model(self._resize_for_student(x))
 
     def _loss(self, logits, labels):
         return nn.functional.cross_entropy(
@@ -292,30 +357,61 @@ class LitChessQueriesModel(_ValMetricsMixin, pl.LightningModule):
             loss = loss + self.hparams.aux_weight * aux
             self.log("train_aux", aux, prog_bar=False)
         elif self._teacher:
-            logits = self(x)
-            hard = self._loss(logits, y)
-            distill = self._distill_loss(logits, x)
-            loss = hard + self.hparams.distill_weight * distill
-            self.log("train_hard", hard)
-            self.log("train_distill", distill)
+            attn_w = self.hparams.get("attn_distill_weight", 0.0)
+            if attn_w > 0:
+                logits, s_weights = self.model.forward_with_attention(self._resize_for_student(x))
+                hard = self._loss(logits, y)
+                distill, attn_distill = self._distill_with_attention(logits, s_weights, x)
+                loss = hard + self.hparams.distill_weight * distill + attn_w * attn_distill
+                self.log("train_hard", hard)
+                self.log("train_distill", distill)
+                self.log("train_attn_distill", attn_distill)
+            else:
+                logits = self(x)
+                hard = self._loss(logits, y)
+                distill = self._distill_loss(logits, x)
+                loss = hard + self.hparams.distill_weight * distill
+                self.log("train_hard", hard)
+                self.log("train_distill", distill)
         else:
             loss = self._loss(self(x), y)
         self.log("train_loss", loss, prog_bar=True)
         return loss
 
-    def _distill_loss(self, logits: torch.Tensor, x: torch.Tensor) -> torch.Tensor:
-        """Per-square KL(teacher || student) at the distillation temperature, times its square
-        (Hinton et al.) so its gradients keep the hard loss's scale"""
+    def _logit_kl(self, student_logits: torch.Tensor, teacher_logits: torch.Tensor) -> torch.Tensor:
         t = self.hparams.distill_temperature
-        teacher = self._teacher[0]
-        teacher.eval()
-        with torch.no_grad():
-            target = nn.functional.log_softmax(teacher(x).float() / t, dim=-1)
-        student = nn.functional.log_softmax(logits.float() / t, dim=-1)
+        target = nn.functional.log_softmax(teacher_logits.float() / t, dim=-1)
+        student = nn.functional.log_softmax(student_logits.float() / t, dim=-1)
         kl = nn.functional.kl_div(
             student.reshape(-1, NUM_CLASSES), target.reshape(-1, NUM_CLASSES), log_target=True, reduction="batchmean"
         )
         return kl * t * t
+
+    def _distill_loss(self, logits: torch.Tensor, x: torch.Tensor) -> torch.Tensor:
+        """Per-square KL(teacher || student) at the distillation temperature, times its square
+        (Hinton et al.) so its gradients keep the hard loss's scale"""
+        teacher = self._teacher[0]
+        teacher.eval()
+        teacher_dtype = next(teacher.parameters()).dtype
+        with torch.no_grad():
+            teacher_logits = teacher(x.to(dtype=teacher_dtype))
+        return self._logit_kl(logits, teacher_logits)
+
+    def _distill_with_attention(
+        self, logits: torch.Tensor, student_weights: torch.Tensor, x: torch.Tensor
+    ) -> tuple[torch.Tensor, torch.Tensor]:
+        """Logit KL plus 2D spatial cross-attention KL(teacher || student) on the student's grid."""
+        teacher = cast(ChessQueriesModel, self._teacher[0])
+        teacher.eval()
+        teacher_dtype = next(teacher.parameters()).dtype
+        with torch.no_grad():
+            teacher_logits, teacher_weights = teacher.forward_with_attention(x.to(dtype=teacher_dtype))
+        logit_kl = self._logit_kl(logits, teacher_logits)
+        s_map = _spatial_attention_map(self.model, student_weights)
+        t_map = _spatial_attention_map(teacher, teacher_weights, size=s_map.shape[-1])
+        cells = s_map.shape[-2] * s_map.shape[-1]
+        attn_kl = nn.functional.kl_div(s_map.log().reshape(-1, cells), t_map.reshape(-1, cells), reduction="batchmean")
+        return logit_kl, attn_kl
 
     def on_fit_start(self) -> None:
         if self._teacher:

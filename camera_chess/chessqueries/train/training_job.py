@@ -10,8 +10,11 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
+import subprocess
 import tarfile
 import tempfile
+import time
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from enum import Enum
@@ -41,6 +44,11 @@ from camera_chess.config import get_config
 
 Precision = Literal["32-true", "16-mixed", "bf16-mixed"]
 PRECISIONS = set(get_args(Precision))
+TEACHER_DTYPE: dict[Precision, torch.dtype] = {
+    "32-true": torch.float32,
+    "16-mixed": torch.float16,
+    "bf16-mixed": torch.bfloat16,
+}
 PAPER_BATCH_SIZE = 6
 
 
@@ -100,11 +108,12 @@ class TrainingConfig:
     workers: int = 8
     # Start from released weights (a .safetensors on the volume) instead of DINOv2 alone
     init_weights: str = ""
-    # Distil from released weights (a .safetensors on the volume, same resolution): the student also
-    # learns the teacher's per-square probabilities on every training image, as it is augmented
+    # Distil from released weights (a .safetensors on the volume, at the run's resolution or larger): the student
+    # also learns the teacher's per-square probabilities on every training image, as it is augmented
     distill_from: str = ""
     distill_weight: float = 1.0
     distill_temperature: float = 2.0
+    attn_distill_weight: float = 0.0
     # Test splits the last weights are scored on after training
     eval_datasets: str = "chesscam,chessred,chesscog,slcc"
     wandb_project: str = "chessqueries"
@@ -132,8 +141,8 @@ class TrainingConfig:
             raise ValueError("The encoder must unfreeze before the last epoch")
         self.sources()
         self.eval_sources()
-        if self.distill_weight < 0 or self.distill_temperature <= 0:
-            raise ValueError("Use a non-negative distillation weight and a positive temperature")
+        if self.distill_weight < 0 or self.distill_temperature <= 0 or self.attn_distill_weight < 0:
+            raise ValueError("Use non-negative distillation weights and a positive temperature")
         if self.all_splits and set(self.sources()) & set(self.eval_sources()):
             raise ValueError("With all_splits the test splits are trained on, so evaluate only on other datasets")
 
@@ -187,9 +196,20 @@ def evaluate_on_test(model: ChessQueriesModel, config: TrainingConfig) -> dict[s
 
 
 class VolumeCheckpoint(ModelCheckpoint):
-    """Keeps the best (by validation board accuracy) and last checkpoints, committing each save"""
+    """Keeps the best (by validation board accuracy) and last checkpoints, batching volume commits.
 
-    def __init__(self, output: Path, commit: Callable[[], None], keep_best: bool = True) -> None:
+    Saving `best` and `last` in the same epoch only commits once, and `last`-only saves wait until
+    at least `min_commit_interval_s` has elapsed since the previous commit so fast epochs aren't
+    stalled by back-to-back network-volume syncs.
+    """
+
+    def __init__(
+        self,
+        output: Path,
+        commit: Callable[[], None],
+        keep_best: bool = True,
+        min_commit_interval_s: float = 300.0,
+    ) -> None:
         super().__init__(
             dirpath=output / "checkpoints",
             filename="best",
@@ -200,10 +220,39 @@ class VolumeCheckpoint(ModelCheckpoint):
             enable_version_counter=False,
         )
         self.commit = commit
+        self.min_commit_interval_s = min_commit_interval_s
+        self._dirty = False
+        self._best_dirty = False
+        self._last_commit = time.monotonic()
 
     def _save_checkpoint(self, trainer: pl.Trainer, filepath: str) -> None:
         super()._save_checkpoint(trainer, filepath)
+        self._dirty = True
+        if Path(filepath).stem != "last":
+            self._best_dirty = True
+
+    def _flush_commit(self, *, force: bool = False) -> None:
+        if not self._dirty:
+            return
+        now = time.monotonic()
+        if not force and not self._best_dirty and (now - self._last_commit) < self.min_commit_interval_s:
+            return
         self.commit()
+        self._dirty = False
+        self._best_dirty = False
+        self._last_commit = now
+
+    def on_validation_epoch_end(self, trainer: pl.Trainer, pl_module: pl.LightningModule) -> None:
+        super().on_validation_epoch_end(trainer, pl_module)
+        self._flush_commit()
+
+    def on_train_epoch_end(self, trainer: pl.Trainer, pl_module: pl.LightningModule) -> None:
+        super().on_train_epoch_end(trainer, pl_module)
+        self._flush_commit()
+
+    def on_fit_end(self, trainer: pl.Trainer, pl_module: pl.LightningModule) -> None:
+        super().on_fit_end(trainer, pl_module)
+        self._flush_commit(force=True)
 
 
 @dataclass(slots=True)
@@ -211,14 +260,20 @@ class ChessQueriesTrainingJob:
     config: TrainingConfig
     root: Path
     commit: Callable[[], None]
+    image_cache: Path | None = None
 
     def stage_datasets(self, directory: Path) -> Path:
         """Extract the dataset tar to local disk and point the dataset loaders at it"""
         tar_path = self.root / self.config.dataset.lstrip("/")
         if not tar_path.is_file():
             raise FileNotFoundError(tar_path)
-        with tarfile.open(tar_path) as tar:
-            tar.extractall(directory, filter="data")
+        directory.mkdir(parents=True, exist_ok=True)
+        if shutil.which("tar") is not None:
+            # GNU tar is 2-3x faster than Python's tarfile.extractall on 100k+ small JPEGs
+            subprocess.run(["tar", "-xf", str(tar_path), "-C", str(directory)], check=True)
+        else:
+            with tarfile.open(tar_path) as tar:
+                tar.extractall(directory, filter="data")
         roots = [p for p in directory.iterdir() if p.is_dir()]
         if len(roots) != 1:
             raise ValueError(f"Expected one top-level directory in {tar_path}, found {roots}")
@@ -243,16 +298,20 @@ class ChessQueriesTrainingJob:
         if schedulers and schedulers[0]["last_epoch"] != state["global_step"]:
             raise ValueError(f"{checkpoint} has a per-epoch LR schedule, so it can't be resumed per batch")
 
-    def teacher(self) -> ChessQueriesModel | None:
+    def teacher(self) -> tuple[ChessQueriesModel, int] | None:
+        """The frozen teacher and the input size it takes, which may be larger than the run's: the batches are then
+        loaded and augmented at the teacher's size, and the student sees them shrunk to its own"""
         if not self.config.distill_from:
             return None
         path = self.root / self.config.distill_from.lstrip("/")
         if not path.is_file():
             raise FileNotFoundError(path)
         resolution = int(read_safetensors_metadata(path)["resolution"])
-        if resolution != self.config.resolution:
-            raise ValueError(f"The teacher takes {resolution}px images, the run {self.config.resolution}px")
-        return load_safetensors_model(path).float()
+        if resolution < self.config.resolution:
+            raise ValueError(
+                f"The teacher takes {resolution}px images, smaller than the run's {self.config.resolution}px"
+            )
+        return load_safetensors_model(path).to(dtype=TEACHER_DTYPE[self.config.precision]), resolution
 
     def init_weights_path(self) -> Path | None:
         if not self.config.init_weights:
@@ -289,7 +348,7 @@ class ChessQueriesTrainingJob:
             self.check_resume(checkpoint, output)
         # A resumed run takes its weights from the checkpoint instead
         weights = self.init_weights_path() if checkpoint is None else None
-        teacher = self.teacher()
+        teacher, load_resolution = self.teacher() or (None, config.resolution)
         output.mkdir(parents=True, exist_ok=checkpoint is not None)
         (output / "config.json").write_text(json.dumps(asdict(config), indent=2) + "\n")
         pl.seed_everything(config.seed, workers=True)
@@ -299,12 +358,13 @@ class ChessQueriesTrainingJob:
             data_root = self.stage_datasets(Path(temporary))
             datamodule = JointDataModule(
                 config.sources(),
-                config.resolution,
+                load_resolution,
                 config.batch_size,
                 config.workers,
                 augment=config.augment,
                 gpu_augment=config.gpu_augment,
                 all_splits=config.all_splits,
+                image_cache=self.image_cache,
             )
             model = LitChessQueriesModel(
                 encoder_name=config.encoder,
@@ -321,12 +381,16 @@ class ChessQueriesTrainingJob:
                 teacher=teacher,
                 distill_weight=config.distill_weight,
                 distill_temperature=config.distill_temperature,
+                attn_distill_weight=config.attn_distill_weight,
+                student_resolution=config.resolution if load_resolution != config.resolution else None,
             )
             if weights is not None:
                 model.model.load_state_dict(load_safetensors_model(weights).float().state_dict())
             # About 1.2x faster steps after a compile of under a minute. In place, so state dict keys
             # (and so checkpoints and exports) stay unchanged
             model.model.compile()
+            if teacher is not None:
+                teacher.compile()
             callback = VolumeCheckpoint(output, self.commit, keep_best=not config.all_splits)
             wandb_logger = create_wandb_logger(
                 output,
