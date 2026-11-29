@@ -124,6 +124,7 @@ def main(
     distill_from: str | None = None,
     distill_weight: float | None = None,
     distill_temperature: float | None = None,
+    attn_distill_weight: float | None = None,
     wandb_project: str | None = None,
     wandb_entity: str | None = None,
     evaluate_only: bool = False,
@@ -151,6 +152,7 @@ def main(
         "distill_from": distill_from,
         "distill_weight": distill_weight,
         "distill_temperature": distill_temperature,
+        "attn_distill_weight": attn_distill_weight,
         "wandb_project": wandb_project,
         "wandb_entity": wandb_entity,
     }
