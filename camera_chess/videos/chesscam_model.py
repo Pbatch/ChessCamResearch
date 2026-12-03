@@ -1,7 +1,7 @@
 """Runs CameraChessWeb's model on a video's 3D board, as the app would, on TensorRT, and saves each frame's
 probabilities, so the app's move tracking can be replayed and scored offline.
 
-The model is the app's (chessq-chesscam-dinov3-448, from https://huggingface.co/PBatch23888/chessq-chesscam at the
+The model is the app's (chessq-chesscam-dinov3-448, from https://huggingface.co/PBatch23888/chesscam-mobilenetv4 at the
 commit the app pins), exported to ONNX by scripts/export_tensorrt.py in ChessQueries:
   input `image`: (BATCH, 448, 448, 4) uint8 RGBA
   output `probs`: (N, 64, 13) float32, squares in FEN order (a8..h1), classes in CLASSES order

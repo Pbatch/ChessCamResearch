@@ -23,14 +23,6 @@ def videos(monkeypatch):
     monkeypatch.setattr(make_hf_dataset, "move_context", lambda group, t, fen: (5, 1.5, None))
 
 
-def test_a_clip_is_found_where_its_frames_are_in_the_video():
-    rng = np.random.default_rng(0)
-    video = rng.uniform(0, 255, (400, 16)).astype(np.float32)
-    start, error = make_hf_dataset.match_start(video[123:300] + 0.1, video)
-    assert start == 123
-    assert error == pytest.approx(0.1, abs=1e-4)
-
-
 def test_rows_are_frames_of_the_youtube_video(videos):
     annotations = [
         {"group": "yunker/xyz_game_2", "time": 2.0, "fen": "8/8/8/8/8/8/8/8", "model_agreement": None},
@@ -69,13 +61,20 @@ def test_a_frame_knows_its_ply_and_how_far_it_is_from_the_moves(monkeypatch):
     make_hf_dataset.game_positions.cache_clear()
     fen = "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR"
     ply, since, until = make_hf_dataset.move_context("yunker/m", 25.0, fen)
-    # The board changes OFFSET from when the overlay shows the move
     assert ply == 2
-    assert since == pytest.approx(5.0 - make_hf_dataset.OFFSET)
-    assert until == pytest.approx(5.0 + make_hf_dataset.OFFSET)
+    assert since == pytest.approx(5.0)
+    assert until == pytest.approx(5.0)
     with pytest.raises(ValueError, match="no position"):
         make_hf_dataset.move_context("yunker/m", 25.0, "8/8/8/8/8/8/8/8")
     make_hf_dataset.game_positions.cache_clear()
+
+
+def test_cut_starts_reads_recorded_cut_start_frame(monkeypatch):
+    monkeypatch.setattr(make_hf_dataset, "load_game", lambda group: {"cut_start_frame": 1234})
+    assert make_hf_dataset.cut_starts(["yunker/abc", "yunker/xyz_game_2"]) == {
+        "yunker/abc": 0,
+        "yunker/xyz_game_2": 1234,
+    }
 
 
 def test_the_crop_hash_is_the_same_through_jpeg(tmp_path):

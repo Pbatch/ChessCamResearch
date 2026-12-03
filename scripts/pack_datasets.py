@@ -28,6 +28,7 @@ from PIL import Image
 from tqdm import tqdm
 
 from camera_chess.config import REPO_ROOT, get_config
+from camera_chess.videos.sources import VIDEO_SOURCES
 
 # The folders (or files) under data/ each dataset's loader reads; SLCC's folder also holds its release
 # bundle and source videos. The synthetic renders are the 5k set from camera_chess/synthetic/render.py
@@ -38,19 +39,14 @@ DATASETS: dict[str, tuple[str, ...]] = {
     "chesscam": ("chesscam",),
     "slcc": ("slcc/dataset",),
     "synthetic": ("synthetic_5k",),
-    # Crops from camera_chess/videos/make_training_data.py; data/yunker holds the source videos
-    "yunker": ("yunker_crops",),
     # Its labels are vendored in the package; only the photos are data
     "cvchess": ("cvchess/images",),
     # Built crops and annotations; source/ holds the raw downloads they were made from
     "digitizer": ("digitizer/images", "digitizer/annotations.json"),
     "fenit": ("fenit/images", "fenit/annotations.json"),
     "samryan": ("samryan/images", "samryan/annotations.json"),
-    # As Yunker's, from ChessFlow's videos; make_hf_dataset --source chessflow writes their splits
-    "chessflow": ("chessflow_crops",),
-    "madd_chess_club": ("madd_chess_club_crops",),
-    "charlotte_chess": ("charlotte_chess_crops",),
-    "chessbase_india": ("chessbase_india_crops",),
+    # Crops from camera_chess/videos/make_training_data.py for each YouTube channel
+    **{s.name: (s.crops_dir_name,) for s in VIDEO_SOURCES.values()},
 }
 IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png"}
 

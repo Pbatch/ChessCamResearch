@@ -2,7 +2,8 @@
 
 Input uint8 ``(1, R, R, 4)`` RGBA, canvas ``ImageData.data`` as is (a quarter of the
 upload of float32, and no conversion in the browser); output float32 ``(1, 64, 13)``
-softmax probabilities, squares in FEN order (a8..h1). Weights are stored as FP16.
+softmax probabilities, squares in FEN order (a8..h1). Weights are stored as weight-only
+INT8 (~45% smaller than FP16, lossless on ChessQ Test, same CPU latency).
 
 litert-torch cannot convert a uint8 input, so the model is converted with an int32 input
 that is cast to float first thing, and the input's type is then rewritten to uint8 in the
@@ -190,6 +191,7 @@ class ChessQueries2D(nn.Module):
         super().__init__()
         self.encoder = recognizer.encoder
         self.is_vit = recognizer.is_vit
+        self.fpn_fuse = recognizer.fpn_fuse
         self.num_prefix_tokens = self.encoder.num_prefix_tokens if self.is_vit else 0
         # Patch (or CNN cell) centres in [0, 1] input coordinates, (patches, 2)
         self.register_buffer("grid_xy", grid_xy)
@@ -246,11 +248,16 @@ class ChessQueries2D(nn.Module):
 
     @torch.no_grad()
     def register_cnn_positions(self, recognizer: ChessQueriesModel, resolution: int) -> None:
-        """A CNN's memory adds sine position codes plus a level embedding, constant for a fixed
-        input size, so they are one (tokens, C) table"""
+        """A CNN's memory adds sine position codes (plus a level embedding when not FPN-fused),
+        constant for a fixed input size, so they are one (tokens, C) table"""
         maps = self.encoder(torch.zeros(1, 3, resolution, resolution))
-        tables = []
         projections = cast(Sequence[nn.Conv2d], self.memory_proj)
+        if self.fpn_fuse:
+            _, _, h, w = maps[0].shape
+            d = projections[0].out_channels
+            self.register_buffer("cnn_pos", sine_positions(h, w, d, maps[0].device))
+            return
+        tables = []
         for level, (proj, fmap) in enumerate(zip(projections, maps, strict=True)):
             _, _, h, w = fmap.shape
             d = proj.out_channels
@@ -298,11 +305,19 @@ class ChessQueries2D(nn.Module):
         return q, k, v
 
     def encode_cnn(self, x: torch.Tensor) -> torch.Tensor:
-        tokens = []
-        for proj, fmap in zip(self.memory_proj, self.encoder(x), strict=True):
-            m = proj(fmap)
-            tokens.append(m.reshape(m.shape[1], -1).transpose(0, 1))  # (h*w, C)
-        memory = torch.cat(tokens)
+        maps = self.encoder(x)
+        if self.fpn_fuse:
+            m16 = self.memory_proj[0](maps[0])
+            m32 = self.memory_proj[1](maps[1])
+            fused = m16 + F.interpolate(m32, size=m16.shape[-2:], mode="nearest")
+            # NHWC-friendly flatten: permute(0, 2, 3, 1) cancels LiteRT's NHWC->NCHW conversion
+            memory = fused.permute(0, 2, 3, 1).reshape(-1, fused.shape[1])
+        else:
+            tokens = []
+            for proj, fmap in zip(self.memory_proj, maps, strict=True):
+                m = proj(fmap)
+                tokens.append(m.permute(0, 2, 3, 1).reshape(-1, m.shape[1]))  # (h*w, C)
+            memory = torch.cat(tokens)
         # As one row: the delegate lays out a constant (N, C) operand of an add wrongly
         return (memory.reshape(1, -1) + self.cnn_pos.reshape(1, -1)).reshape(memory.shape)
 
@@ -425,6 +440,9 @@ def build_model(ckpt: Path) -> tuple[BrowserModel, int]:
     recognizer = load_safetensors_model(ckpt, device="cpu").float()
     if recognizer.is_vit:
         grids = [bake_pos_embed(recognizer.encoder, resolution)]
+    elif recognizer.fpn_fuse:
+        # FPN fusion merges stride-32 into stride-16, leaving a single finer grid
+        grids = [resolution // recognizer.encoder.feature_info.reduction()[0]]
     else:
         # The CNN memory is the stride-16 map's cells, then the stride-32 map's (coarsest last)
         grids = [resolution // r for r in recognizer.encoder.feature_info.reduction()]
@@ -457,7 +475,7 @@ def main() -> None:
     model, resolution = build_model(args.checkpoint)
     sample = (random_image(resolution),)
     start = time.time()
-    edge = litert_torch.convert(model, sample, quant_config=quant_recipes.full_fp16_recipe())
+    edge = litert_torch.convert(model, sample, quant_config=quant_recipes.full_weight_only_recipe())
     out.parent.mkdir(parents=True, exist_ok=True)
     edge.export(str(out))
     set_input_uint8(out)

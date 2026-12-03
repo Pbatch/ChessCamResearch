@@ -21,16 +21,16 @@ class RGBANormalize(nn.Module):
     the one op whose input type export_litert's set_input_uint8 can change."""
 
     mean: torch.Tensor
-    std: torch.Tensor
+    inv_std: torch.Tensor
 
     def __init__(self) -> None:
         super().__init__()
-        self.register_buffer("mean", 255.0 * torch.tensor(IMAGENET_DEFAULT_MEAN).view(1, 3, 1, 1))
-        self.register_buffer("std", 255.0 * torch.tensor(IMAGENET_DEFAULT_STD).view(1, 3, 1, 1))
+        self.register_buffer("mean", 255.0 * torch.tensor(IMAGENET_DEFAULT_MEAN).view(1, 1, 1, 3))
+        self.register_buffer("inv_std", (1.0 / (255.0 * torch.tensor(IMAGENET_DEFAULT_STD))).view(1, 1, 1, 3))
 
     def forward(self, image: torch.Tensor) -> torch.Tensor:
-        x = image.float()[..., :3].permute(0, 3, 1, 2)
-        return (x - self.mean) / self.std
+        x = (image.float()[..., :3] - self.mean) * self.inv_std
+        return x.permute(0, 3, 1, 2)
 
 
 def bake_pos_embed(encoder: Any, resolution: int) -> int:

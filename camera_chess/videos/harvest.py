@@ -23,13 +23,9 @@ from loguru import logger
 
 from camera_chess.config import get_config
 from camera_chess.videos.config import load_all
+from camera_chess.videos.sources import VIDEO_SOURCES
 
-CHANNELS = {
-    "chessflow": "https://www.youtube.com/@ChessHistoricalGames",
-    "charlotte_chess": "https://www.youtube.com/@charlottechesscenter",
-    "madd_chess_club": "https://www.youtube.com/@MelthamandDenbyDaleChessClub",
-    "chessbase_india": "https://www.youtube.com/@ChessBaseIndiachannel",
-}
+CHANNELS = {s.name: s.youtube_url for s in VIDEO_SOURCES.values() if s.youtube_url}
 CHANNEL = CHANNELS["chessflow"]
 DATASET = "chessflow"
 FAST = re.compile(r"blitz|rapid|armageddon|bullet", re.IGNORECASE)
@@ -79,18 +75,20 @@ def clean_playlists(sources, config, dataset=DATASET):
     return sorted(p for p in playlists if not any(p in sources[v]["playlists"] for v in unusable))
 
 
-def pick(playlist_entries, sources, banned, per_playlist, max_duration=MAX_DURATION):
+def pick(playlist_entries, sources, banned, per_playlist, max_duration=MAX_DURATION, fast_first=True):
     """[(playlist, entry)] of new videos: up to per_playlist (0: all) from each playlist not banned, counting those
-    already downloaded from it, fast time controls first, each video once. Entries without a duration (private,
-    deleted or upcoming videos) are skipped."""
+    already downloaded from it, fast time controls first (unless fast_first is False), each video once. Entries
+    without a duration (private, deleted or upcoming videos) are skipped."""
     taken = set(sources)
     picks = []
     for playlist, entries in playlist_entries:
         if playlist in banned:
             continue
         entries = [e for e in entries if e.get("id") and e.get("duration") and e["duration"] <= max_duration]
+        if fast_first:
+            entries = sorted(entries, key=lambda e: not FAST.search(e.get("title") or ""))
         have = sum(playlist in r["playlists"] for r in sources.values())
-        for e in sorted(entries, key=lambda e: not FAST.search(e.get("title") or "")):
+        for e in entries:
             if per_playlist and have >= per_playlist:
                 break
             if e["id"] not in taken:
@@ -132,6 +130,7 @@ def main(
     max_minutes=MAX_DURATION / 60,
     source=DATASET,
     cookies_from_browser=None,
+    videos=False,
 ):
     channel = CHANNELS[source]
     sources = load_sources(source)
@@ -139,7 +138,9 @@ def main(
     banned = banned_playlists(sources, config, source)
     logger.info(f"[{source}] Banned, all their videos unusable: {banned}")
 
-    playlists = [(e["title"], e["url"]) for e in list_entries(f"{channel}/playlists", cookies_from_browser)]
+    playlists = (
+        [] if videos else [(e["title"], e["url"]) for e in list_entries(f"{channel}/playlists", cookies_from_browser)]
+    )
     if not playlists:
         playlists = [("videos", f"{channel}/videos")]
     if match:
@@ -162,7 +163,7 @@ def main(
             if e.get("id") in sources and playlist not in sources[e["id"]]["playlists"]:
                 sources[e["id"]]["playlists"].append(playlist)
 
-    picks = pick(playlist_entries, sources, banned, per_playlist, max_minutes * 60)
+    picks = pick(playlist_entries, sources, banned, per_playlist, max_minutes * 60, fast_first=not videos)
     for playlist, e in picks:
         logger.info(f"{playlist}: {e['id']} {e.get('title')}")
     if dry_run:
@@ -191,6 +192,9 @@ if __name__ == "__main__":
     parser.add_argument("--clean-only", action="store_true", help="only playlists with no video marked unusable")
     parser.add_argument("--max-minutes", type=float, default=MAX_DURATION / 60, help="skip longer videos")
     parser.add_argument("--cookies-from-browser", help="browser to pass to yt-dlp --cookies-from-browser, e.g. chrome")
+    parser.add_argument(
+        "--videos", action="store_true", help="take from the channel's /videos tab instead of playlists"
+    )
     parser.add_argument("--dry-run", action="store_true", help="list the bans and picks, download nothing")
     args = parser.parse_args()
     main(
@@ -201,4 +205,5 @@ if __name__ == "__main__":
         args.max_minutes,
         args.source,
         args.cookies_from_browser,
+        args.videos,
     )

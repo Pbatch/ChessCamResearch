@@ -26,12 +26,10 @@ its square, until the pawn was swapped for the new piece, or until the square ne
 The games scored by the tracker replay in CameraChessWeb (data/yunker/benchmark.txt) are never used.
 
 Usage: python -m camera_chess.videos.make_training_data -d yunker/D81hFXZ0Cp4 [-d ...] [-u ...] [--out data/yunker_crops]
-       [--offset -0.3]
 -u uses a dataset's labels without MODEL's check, e.g. one an earlier build checked with another model.
-       python -m camera_chess.videos.make_training_data --measure-offset -d yunker/LEYxdEWJXCg [-d ...]
-Writes the crops to <out>/images/train/ and annotations.json (image, fen, split, group, box, time,
-model_agreement, crop_hash), laid out as ChessQueries' ChessCam dataset. The output folder is rebuilt from scratch on each run,
-unless --add, which keeps the other datasets there and redoes only these.
+Writes the crops to <out>/images/train/ and annotations.json (image, fen, split, group, box, time, ply, since_move,
+until_move, model_agreement, crop_hash), laid out as ChessQueries' ChessCam dataset. The output folder is rebuilt from
+scratch on each run, unless --add, which keeps the other datasets there and redoes only these.
 """
 
 import argparse
@@ -55,12 +53,12 @@ from camera_chess.videos.overlay_moves import read_pawns_left
 
 # The app model's classes, in the order chesscam_probs holds them
 CLASSES = ".PNBRQKpnbrqk"
-# Seconds the board changes after the overlay shows a move (negative: before), from --measure-offset: on 3339 moves of
-# the 43 benchmark games without takebacks, the app's model read the move 0.3s before the overlay showed it (median;
-# quartiles 0.5s to 0.1s before)
-OFFSET = -0.3
-# Seconds around each move, after OFFSET, whose frames are left out: a hand reaches for the piece before the move and
-# lets go of it after
+# Seconds either side of an overlay move time to search for the 3D board transition in chesscam_probs
+SNAP_WINDOW = 3.0
+# Max seconds a snapped move may differ from the video's median offset before falling back to the median
+SNAP_MAX_DRIFT = 2.0
+# Seconds around each snapped move whose frames are left out: a hand reaches for the piece before the move and lets go
+# of it after
 BEFORE = 2.0
 AFTER = 0.5
 # Seconds after the last move that the final position counts until, as after then the board is being cleared. The
@@ -72,13 +70,16 @@ MIN_STAND = 0.5
 PER_POSITION = 3
 MAX_FRAMES = 150
 MAX_DISAGREEMENTS = 16
+# Squares an adjacent position (before or after the current one) must beat the current label by for a frame to be
+# dropped as a timing/sync mismatch rather than kept as a hard frame
+NEIGHBOR_MARGIN = 2
 # Squares the overlay's last position may differ from the moves read by: a missed move changes at least two, while an
 # arrow or highlight can hide one (four benchmark games end one square off and replay fine)
 END_MISMATCHES = 1
 MAX_DROPPED = 0.2
 JPEG_QUALITY = 95
-# The model whose readings catch bad labels: the 320 fine-tune of v10, about 2.35x faster to run than the app's 448
-MODEL = "chessq-ft-v10-dinov3-320"
+# The model whose readings catch bad labels: ChessCam MobileNetV4 v3 (320)
+MODEL = "chessq-mnv4-conv-m-320-v3"
 
 
 @cache
@@ -95,6 +96,8 @@ def load_probs(dataset):
     """(frames, 64, 13) probabilities in FEN order from MODEL, and what they are (frame rate, region)"""
     d = get_config().DATA_ROOT / dataset
     name = f"chesscam_probs_{MODEL}"
+    if not (d / f"{name}.json").is_file() and MODEL == get_config().CHESSCAM_MODEL:
+        name = "chesscam_probs"
     meta = json.loads((d / f"{name}.json").read_text())
     with gzip.open(d / f"{name}.f32.gz", "rb") as f:
         probs = np.frombuffer(f.read(), "<f4").reshape(-1, 64, len(CLASSES))
@@ -118,11 +121,45 @@ def labels(board):
     return out
 
 
-def positions(game):
+def snap_times(game, probs, fps):
+    """Per-move board-change timestamps (in seconds) snapped to when `probs` observes each move's changed squares
+    switch to the new position for two consecutive frames. Moves without a clean transition (or outliers >SNAP_MAX_DRIFT
+    from the video's median offset) fall back to `overlay_time + video_median_offset`, keeping times monotonic."""
+    reads = probs.argmax(-1)
+    board = chess.Board()
+    raw: list[float | None] = []
+    delays: list[float] = []
+    for move, t in zip(game["moves"], game["times"]):
+        before = labels(board)
+        board.push_uci(move)
+        after = labels(board)
+        changed = np.flatnonzero(before != after)
+        first = max(0, round((t - SNAP_WINDOW) * fps))
+        last = min(len(reads) - 1, round((t + SNAP_WINDOW) * fps))
+        snapped = None
+        for i in range(first, last):
+            if (reads[i, changed] == after[changed]).all() and (reads[i + 1, changed] == after[changed]).all():
+                snapped = i / fps
+                delays.append(snapped - t)
+                break
+        raw.append(snapped)
+
+    video_offset = float(np.median(delays)) if len(delays) >= 3 else 0.0
+    out: list[float] = []
+    for t, snapped in zip(game["times"], raw):
+        fallback = t + video_offset
+        chosen = snapped if (snapped is not None and abs(snapped - fallback) <= SNAP_MAX_DRIFT) else fallback
+        if out and chosen < out[-1]:
+            chosen = out[-1]
+        out.append(max(0.0, chosen))
+    return out
+
+
+def positions(game, times=None):
     """(board, start, end) for each position after a move, in video seconds, with the board as it stood: a promotion
     in game["pawns_left"] ({move index: second it was swapped, or None}) shows the pawn on its square until then, or
     until a later move changes that square. A position the swap falls in is split in two there."""
-    times = [t + OFFSET for t in game["times"]]
+    times = list(game["times"]) if times is None else list(times)
     pawns_left = game.get("pawns_left", {})
     board = chess.Board()
     out = []
@@ -152,11 +189,11 @@ def positions(game):
     return out
 
 
-def frame_times(game):
+def frame_times(game, times=None):
     """(board, time) of the frames to use: up to PER_POSITION spread over each position's time away from moves, then
     at most MAX_FRAMES spread over the game"""
     chosen = []
-    stood = positions(game)
+    stood = positions(game, times=times)
     for i, (board, start, end) in enumerate(stood):
         # The last position has no move after it. A swap of a pawn left on the board is a hand on it, as a move is.
         low = start + AFTER
@@ -192,9 +229,9 @@ def frame_index(t, fps, count):
 
 
 def choose(dataset, checked=True):
-    """(board, time, model_agreement) of the frames to use from the dataset, or [] if its labels look wrong, and a
-    note on how they were checked. Unless `checked` is False, when its labels are used without MODEL's readings
-    (model_agreement is then None)."""
+    """(board, time, model_agreement, ply, since_move, until_move) of the frames to use from the dataset, or [] if its
+    labels look wrong, and a note on how they were checked. Unless `checked` is False, when its labels are used without
+    MODEL's readings (model_agreement is then None)."""
     config = load_config(dataset)
     game = load_game(dataset)
     if checked:
@@ -208,17 +245,34 @@ def choose(dataset, checked=True):
         logger.warning(f"{dataset}: the overlay's last position disagrees with the moves read; skipped")
         return [], "skipped"
 
+    times = snap_times(game, probs, meta["fps"]) if checked else list(game["times"])
+    stood = positions(game, times=times)
+    pos_labels = [labels(chess.Board()), *(labels(b) for b, _, _ in stood)]
+
     kept, dropped = [], 0
-    for board, t in frame_times(game):
+    pos_idx = 0
+    for board, t in frame_times(game, times=times):
+        while pos_idx + 1 < len(stood) and t > stood[pos_idx][2]:
+            pos_idx += 1
+        ply = len(board.move_stack)
+        since_move = round(t - times[ply - 1], 2)
+        until_move = round(times[ply] - t, 2) if ply < len(times) else None
         if not checked:
-            kept.append((board, t, None))
+            kept.append((board, t, None, ply, since_move, until_move))
             continue
         index = frame_index(t, meta["fps"], len(probs))
-        agreement = int((probs[index].argmax(-1) == labels(board)).sum())
+        pred = probs[index].argmax(-1)
+        agreement = int((pred == pos_labels[pos_idx + 1]).sum())
         if 64 - agreement > MAX_DISAGREEMENTS:
             dropped += 1
             continue
-        kept.append((board, t, agreement))
+        neighbors = [pos_labels[pos_idx]]
+        if pos_idx + 2 < len(pos_labels):
+            neighbors.append(pos_labels[pos_idx + 2])
+        if max(int((pred == nb).sum()) for nb in neighbors) >= agreement + NEIGHBOR_MARGIN:
+            dropped += 1
+            continue
+        kept.append((board, t, agreement, ply, since_move, until_move))
     total = len(kept) + dropped
     if total == 0 or dropped > MAX_DROPPED * total:
         logger.warning(f"{dataset}: the model disagrees with {dropped} of {total} labels; skipped for a look")
@@ -234,13 +288,13 @@ def make(dataset, out_dir, checked=True):
     config = load_config(dataset)
     reader = decord.VideoReader(str(video_path(dataset)))
     fps = reader.get_avg_fps()
-    frames = reader.get_batch([frame_index(t, fps, len(reader)) for _, t, _ in kept]).asnumpy()
+    frames = reader.get_batch([frame_index(t, fps, len(reader)) for _, t, *_ in kept]).asnumpy()
     height, width = frames.shape[1:3]
     box = crop_box(config["roi"], width, height)
     x, y, w, h = config["roi"]
     name = dataset.replace("/", "_")
     annotations = []
-    for (board, t, agreement), frame in zip(kept, frames):
+    for (board, t, agreement, ply, since_move, until_move), frame in zip(kept, frames):
         image = f"images/train/{name}_{round(t * 100):06d}.jpg"
         cropped = crop(frame, box, config["overlay_roi"])
         Image.fromarray(cropped).save(out_dir / image, quality=JPEG_QUALITY)
@@ -253,6 +307,9 @@ def make(dataset, out_dir, checked=True):
                 # The board region within the crop
                 "box": [x - box[0], y - box[1], w, h],
                 "time": round(t, 2),
+                "ply": ply,
+                "since_move": since_move,
+                "until_move": until_move,
                 "model_agreement": agreement,
                 # Of the crop before JPEG, as crop_yunker.py hashes the crops it makes
                 "crop_hash": crop_script().dhash(cv2.cvtColor(cropped, cv2.COLOR_RGB2BGR)),
@@ -260,35 +317,6 @@ def make(dataset, out_dir, checked=True):
         )
     logger.info(f"{dataset}: {len(annotations)} frames from {len(load_game(dataset)['moves'])} moves ({note})")
     return annotations
-
-
-def measure_offset(datasets):
-    """Median seconds from the overlay showing each move to the app's model first reading its squares as after it,
-    for two frames in a row, to set OFFSET by"""
-    delays = []
-    for dataset in datasets:
-        game = load_game(dataset)
-        probs, meta = load_probs(dataset)
-        fps = meta["fps"]
-        reads = probs.argmax(-1)
-        board = chess.Board()
-        for move, t in zip(game["moves"], game["times"]):
-            before = labels(board)
-            board.push_uci(move)
-            after = labels(board)
-            changed = np.flatnonzero(before != after)
-            # Frames within 3s either side whose changed squares all read as after the move
-            first, last = max(0, round((t - 3) * fps)), min(len(reads) - 1, round((t + 3) * fps))
-            match = [(reads[i, changed] == after[changed]).all() for i in range(first, last + 1)]
-            for i in range(len(match) - 1):
-                if match[i] and match[i + 1]:
-                    delays.append((first + i) / fps - t)
-                    break
-    delays = np.array(delays)
-    logger.info(
-        f"{len(delays)} moves: the model reads the move {np.median(delays):+.2f}s from the overlay (median), "
-        f"quartiles {np.percentile(delays, 25):+.2f}s to {np.percentile(delays, 75):+.2f}s"
-    )
 
 
 def benchmark_path():
@@ -328,13 +356,8 @@ if __name__ == "__main__":
     parser.add_argument("--unchecked", "-u", action="append", default=[], help="a dataset to use without MODEL's check")
     # Not data/yunker, which holds the source videos: the output folder is deleted and rebuilt on each run (but --add)
     parser.add_argument("--out", type=Path, default=get_config().DATA_ROOT / "yunker_crops")
-    parser.add_argument("--measure-offset", action="store_true")
     parser.add_argument("--add", action="store_true", help="keep the other datasets already in --out")
-    # e.g. -0.1 for ChessFlow (data/chessflow), from --measure-offset on 9810 moves of 115 videos
-    parser.add_argument("--offset", type=float, default=OFFSET, help="seconds the board changes after the overlay")
+    parser.add_argument("--model", default=MODEL, help="chesscam_model name used to check labels")
     args = parser.parse_args()
-    OFFSET = args.offset
-    if args.measure_offset:
-        measure_offset(args.dataset)
-    else:
-        main(args.dataset, args.out, args.unchecked, args.add)
+    MODEL = args.model
+    main(args.dataset, args.out, args.unchecked, args.add)

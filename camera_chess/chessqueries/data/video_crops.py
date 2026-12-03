@@ -1,7 +1,8 @@
-"""Yunker dataset: crops of the 3D board in YunkerChess blitz videos, labelled with the position the video's 2D overlay
-shows, by ``camera_chess/videos/make_training_data.py``.
+"""YouTube video-crop datasets: 3D board crops labelled from each video's 2D overlay by
+``camera_chess/videos/make_training_data.py``, with train/val/test splits by whole video.
 
-Every frame is for training: the games scored by CameraChessWeb's tracker replay are the test, and are never in it.
+All YouTube sources share :class:`VideoCropDataset` and are configured in
+``camera_chess/videos/sources.py``.
 """
 
 from __future__ import annotations
@@ -13,11 +14,13 @@ from pathlib import Path
 from camera_chess.chessqueries.core import Board, Split
 from camera_chess.chessqueries.data.base import BoardSample, ChessDataset, DatasetName
 from camera_chess.config import get_config
+from camera_chess.videos.sources import VIDEO_SOURCES
 
 
-class Yunker(ChessDataset):
-    name = DatasetName.YUNKER
-    splits = (Split.TRAIN,)
+class VideoCropDataset(ChessDataset):
+    """Base class for all YouTube video-crop datasets."""
+
+    splits = (Split.TRAIN, Split.VAL, Split.TEST)
 
     def __init__(self, root: Path | None = None) -> None:
         super().__init__(root)
@@ -27,13 +30,19 @@ class Yunker(ChessDataset):
                 f"{annotations_path} not found; build it with camera_chess.videos.make_training_data"
             )
         self._annotations = json.loads(annotations_path.read_text())
+        source = VIDEO_SOURCES[self.name.value]
+        if source.require_splits and all(a["split"] == Split.TRAIN.value for a in self._annotations):
+            raise ValueError(
+                f"{annotations_path} has no val or test crops; write their splits with "
+                f"camera_chess.videos.make_hf_dataset --source {self.name.value}"
+            )
         # Not frozen like the paper datasets: the conversion decides the counts
         counts = Counter(a["split"] for a in self._annotations)
         self.expected_samples = {split: counts[split.value] for split in self.splits}
 
-    @staticmethod
-    def default_root() -> Path:
-        return get_config().yunker_root
+    @classmethod
+    def default_root(cls) -> Path:
+        return get_config().video_crops_root(cls.name.value)
 
     def _load_samples(self, split: Split | None) -> list[BoardSample]:
         assert split is not None  # _validate_split requires one
@@ -50,3 +59,27 @@ class Yunker(ChessDataset):
             for a in self._annotations
             if a["split"] == split.value
         ]
+
+
+class Yunker(VideoCropDataset):
+    name = DatasetName.YUNKER
+
+
+class ChessFlow(VideoCropDataset):
+    name = DatasetName.CHESSFLOW
+
+
+class AnnaCramling(VideoCropDataset):
+    name = DatasetName.ANNA_CRAMLING
+
+
+class CharlotteChess(VideoCropDataset):
+    name = DatasetName.CHARLOTTE_CHESS
+
+
+class ChessBaseIndia(VideoCropDataset):
+    name = DatasetName.CHESSBASE_INDIA
+
+
+class MaDDChessClub(VideoCropDataset):
+    name = DatasetName.MADD_CHESS_CLUB

@@ -1,51 +1,31 @@
 {
-  "description": "Move-tracking benchmark for the chessq-chesscam model card: recorded YunkerChess blitz games, held back from training, replayed through ChessCam's move tracking. Every number run.py reports follows from this file, the saved model outputs (checked by SHA-256 in results.json) and @chesscam/recorder 0.2.0 (package.json).",
-  "data_root": "data/yunker",
-  "games": [
-    "1cglIHK5S-8", "31vIcoMCom4", "3G7sWOB-OU8", "3k-bSLdy7-8", "4zAdsiiIzDg", "5B889oluZo8", "7-adJ86f1PA",
-    "DRE86n82nHA", "FjRJe4zhyXc", "GpY6PoMvl8w", "HEWEqTf25jM", "JmwTWzGfF6s", "KxBHi8hM110", "LEYxdEWJXCg",
-    "Ld1d_gt-dLY", "OcPPWH0anEQ_game_1", "OcPPWH0anEQ_game_2", "Y4-6LDjT7VA", "a1yWVHJAB3s", "aWYRbxWQ-Xk",
-    "dL6QSkAFqM4", "e9vj3dWt88c", "gaol8FNzUgs", "gh31rtl846Q", "i4P-sHzoidw", "jLVldBkODPY", "jirreI-B5T0",
-    "kVsxd8pfKYs", "kXIIaqagXY0", "nP3Coyk8Puc", "piryzKpVkYA", "qVXO6MSyufE_game_1", "qVXO6MSyufE_game_2",
-    "qYtnxXp53f8", "sDjVf9kMpaY", "t-umyzH-FwM", "u9b9H06ONTU", "uFcrlw0z4us", "ueBm5J4hVBs", "uxTiSifg3eY",
-    "vngTeLz1tO0", "wD345B4ycww", "woFFzNqdzI8"
+  "description": "Multi-channel video-level benchmark (Record mode + Play mode) across all 6 ChessCam video datasets. Tracker settings are tuned on the validation split and evaluated frozen on the held-out test split using @chesscam/recorder 0.4.2.",
+  "channels": [
+    "yunker",
+    "chessflow",
+    "anna_cramling",
+    "charlotte_chess",
+    "chessbase_india",
+    "madd_chess_club"
   ],
-  "games_note": "The games of data/yunker/benchmark.txt with saved outputs and true moves, less Br8Y3kCJRCs, whose players took moves back. KxBHi8hM110 is kept, though video_config.yaml marks it unusable, as the model card's results include it.",
+  "exclude": [
+    "yunker/Br8Y3kCJRCs"
+  ],
+  "exclude_note": "Br8Y3kCJRCs had moves taken back. Videos marked unusable: true in data/video_config.yaml (e.g. yunker/KxBHi8hM110) are also excluded automatically.",
   "fps": 4,
+  "record_speeds": [1, 2, 4],
   "lead_in_s": 3,
-  "replay_note": "Each game is replayed from lead_in_s before its first true move, at fps frames a second, until the true last move is shown. A correction is one move added, removed or changed (edit distance), with moves after the true last move free.",
+  "play_min_gap_s": 5,
+  "default_setting": {
+    "temperature": 3.0,
+    "evidenceWeight": 2.5
+  },
   "sweep": {
     "temperatures": [2.0, 2.5, 3.0, 3.5, 4.0, 4.5],
     "evidence_weight_ratios": [0.1, 0.15, 0.2, 0.25, 0.3, 0.4, 0.5, 0.6, 0.7, 0.83, 1.0],
-    "note": "Each setting is a temperature and an evidence weight of ratio x temperature, rounded to 2 decimals; the tracker's other options keep @chesscam/recorder's defaults. The best setting has the fewest corrections with each game's capped at 10 (as the app's tracker was tuned), then the fewest uncapped corrections, then the most games with every move right, then the lowest temperature.",
     "max_edits_per_game": 10
   },
   "misread": {
-    "still_gap_s": 1.5,
-    "note": "Squares misread per frame: each frame's most likely class against the true position, over the frames from lead_in_s before a game's first move to its last move that are at least still_gap_s from every move."
-  },
-  "models": {
-    "chessq-chesscam-mnv4m-320-v1": {
-      "label": "This model",
-      "probs": "chesscam_probs_chessq-mnv4-conv-m-320-kd-v5",
-      "make": "uv run python -m camera_chess.videos.chesscam_model --model chessq-mnv4-conv-m-320-kd-v5 -d yunker/<game> ..."
-    },
-    "chessq-chesscam-mnv4m-320-labels-only": {
-      "label": "This model's training run on the labels alone, without distillation",
-      "setting": {"temperature": 2.5, "evidenceWeight": 1.75},
-      "setting_note": "Scored at this model's (chessq-chesscam-mnv4m-320-v1's) best setting, not swept, for the model card's comparison of the two",
-      "probs": "chesscam_probs_chessq-mnv4-conv-m-320-v11-noteacher",
-      "make": "uv run python -m camera_chess.videos.chesscam_model --model chessq-mnv4-conv-m-320-v11-noteacher -d yunker/<game> ..."
-    },
-    "chessq-lite-v5": {
-      "label": "ChessQ Lite V5",
-      "probs": "chesscam_probs_chessq-lite-v5-644",
-      "make": "uv run python -m scripts.tracking_benchmark.export_lite_v5, then uv run python -m camera_chess.videos.chesscam_model --model chessq-lite-v5-644 -d yunker/<game> ..."
-    },
-    "chessq-lite-v6": {
-      "label": "ChessQ Lite V6",
-      "probs": "chesscam_probs_chessq-lite-v6-644",
-      "make": "uv run python -m scripts.tracking_benchmark.export_lite_v5 --version v6, then uv run python -m camera_chess.videos.chesscam_model --model chessq-lite-v6-644 -d yunker/<game> ..."
-    }
+    "still_gap_s": 1.5
   }
 }

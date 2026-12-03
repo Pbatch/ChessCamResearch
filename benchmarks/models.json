@@ -1,0 +1,60 @@
+{
+  "description": "Registry of models evaluated by scripts/eval_image_benchmark.py, scripts/tracking_benchmark/run.py, and rendered into hf/chesscam-mobilenetv4/README.md by scripts/render_hf_card.py.",
+  "models": {
+    "chessq-chesscam-mnv4m-320-v3": {
+      "label": "ChessCam MobileNetV4 v3",
+      "encoder": "MobileNetV4 Conv-M",
+      "resolution": 320,
+      "checkpoint": "models/chessq-mnv4-conv-m-320-v3-fp32.safetensors",
+      "video_model": "chessq-mnv4-conv-m-320-v3",
+      "has_position_head": true,
+      "trained_on_test_splits": [
+        "chessred", "chesscog", "chesscam", "slcc", "synthetic",
+        "cvchess", "digitizer", "fenit", "samryan",
+        "madd_chess_club", "charlotte_chess"
+      ]
+    },
+    "chessq-chesscam-mnv4m-320-v2": {
+      "label": "ChessCam MobileNetV4 v2",
+      "encoder": "MobileNetV4 Conv-M",
+      "resolution": 320,
+      "checkpoint": "models/chessq-mnv4-conv-m-320-v2-fp32.safetensors",
+      "video_model": "chessq-mnv4-conv-m-320-v2",
+      "has_position_head": true,
+      "trained_on_test_splits": [
+        "chessred", "chesscog", "chesscam", "slcc", "synthetic",
+        "cvchess", "digitizer", "fenit", "samryan"
+      ]
+    },
+    "chessq-chesscam-mnv4m-320-v1": {
+      "label": "ChessCam MobileNetV4 v1",
+      "encoder": "MobileNetV4 Conv-M",
+      "resolution": 320,
+      "checkpoint": "models/chessq-mnv4-conv-m-320-kd-v5-fp32.safetensors",
+      "video_model": "chessq-mnv4-conv-m-320-kd-v5",
+      "has_position_head": false,
+      "trained_on_test_splits": [
+        "chessred", "chesscog", "chesscam", "slcc", "synthetic",
+        "cvchess", "digitizer", "fenit", "samryan"
+      ]
+    },
+    "chessq-lite-v5": {
+      "label": "ChessQ Lite V5",
+      "encoder": "DINOv2 ViT-S/14",
+      "resolution": 644,
+      "checkpoint": "models/chessq-lite-v5-644-fp32.safetensors",
+      "video_model": "chessq-lite-v5-644",
+      "has_position_head": false,
+      "trained_on_test_splits": []
+    },
+    "chessq-lite-v6": {
+      "label": "ChessQ Lite V6",
+      "encoder": "DINOv2 ViT-S/14",
+      "resolution": 644,
+      "checkpoint": "models/chessq-lite-v6-644-fp32.safetensors",
+      "video_model": "chessq-lite-v6-644",
+      "has_position_head": false,
+      "trained_on_test_splits": []
+    }
+  }
+}

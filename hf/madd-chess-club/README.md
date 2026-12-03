@@ -63,8 +63,8 @@ Frames of over-the-board club blitz and rapid games from the YouTube channel
 [Meltham and Denby Dale Chess Club](https://www.youtube.com/@MelthamandDenbyDaleChessClub) (`Clash of the Titans`
 playlist), each labelled with the position on the board (as a FEN), and the games themselves, with when each move was
 played. The videos show a 2D board beside the real one, and the labels are read from it. It is built the same way as
-[YunkerChess](https://huggingface.co/datasets/PBatch23888/yunker-chess) and
-[ChessFlow](https://huggingface.co/datasets/PBatch23888/chessflow), adding green-and-white tournament boards, plastic
+[YunkerChess](https://huggingface.co/datasets/PBatch23888/chesscam-yunker) and
+[ChessFlow](https://huggingface.co/datasets/PBatch23888/chesscam-chessflow), adding green-and-white tournament boards, plastic
 pieces, and warm club lighting.
 
 **The dataset holds no images.** Each row names a YouTube video, a frame of it and the board region to crop. Make

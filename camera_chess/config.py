@@ -25,7 +25,7 @@ class Settings(BaseSettings):
     # The folder under DATA_ROOT of the synthetic renders trained on (camera_chess/synthetic/render.py --out)
     SYNTHETIC_SET: str = "synthetic_5k"
     # The app's model, as <MODELS_ROOT>/<name>.onnx, that camera_chess/videos/chesscam_model.py runs
-    CHESSCAM_MODEL: str = "chessq-chesscam-dinov3-448"
+    CHESSCAM_MODEL: str = "chessq-mnv4-conv-m-320-v3"
 
     @property
     def labels_root(self) -> Path:
@@ -48,30 +48,13 @@ class Settings(BaseSettings):
     def chesscam_root(self) -> Path:
         return self.DATA_ROOT / "chesscam"
 
+    def video_crops_root(self, source: str) -> Path:
+        # Crops of YouTube channel videos labelled from their 2D overlay (camera_chess/videos/make_training_data.py)
+        return self.DATA_ROOT / f"{source}_crops"
+
     @property
     def yunker_root(self) -> Path:
-        # Crops of YunkerChess videos labelled from their 2D overlay (camera_chess/videos/make_training_data.py)
-        return self.DATA_ROOT / "yunker_crops"
-
-    @property
-    def chessflow_root(self) -> Path:
-        # Crops of ChessFlow videos, made the same way (camera_chess/videos/make_training_data.py)
-        return self.DATA_ROOT / "chessflow_crops"
-
-    @property
-    def madd_chess_club_root(self) -> Path:
-        # Crops of Meltham & Denby Dale Chess Club videos (camera_chess/videos/make_training_data.py)
-        return self.DATA_ROOT / "madd_chess_club_crops"
-
-    @property
-    def charlotte_chess_root(self) -> Path:
-        # Crops of Charlotte Chess Center videos (camera_chess/videos/make_training_data.py)
-        return self.DATA_ROOT / "charlotte_chess_crops"
-
-    @property
-    def chessbase_india_root(self) -> Path:
-        # Crops of ChessBase India videos (camera_chess/videos/make_training_data.py)
-        return self.DATA_ROOT / "chessbase_india_crops"
+        return self.video_crops_root("yunker")
 
     @property
     def digitizer_root(self) -> Path:

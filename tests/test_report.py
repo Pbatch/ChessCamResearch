@@ -19,8 +19,7 @@ def test_eval_tag():
 
 
 def test_resolve_split_split_datasets_and_splitless(tmp_path):
-    from camera_chess.chessqueries.data import get_dataset
-    from camera_chess.chessqueries.data.yunker import Yunker
+    from camera_chess.chessqueries.data import Yunker, get_dataset
 
     chessred = get_dataset(DatasetName.CHESSRED)
     assert resolve_split(chessred, "test") is Split.TEST

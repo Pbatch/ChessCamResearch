@@ -64,9 +64,9 @@ Frames of over-the-board blitz and rapid games from the YouTube channel
 Blitz, 2023 Presidents' Day Blitz, and Memorial Day Blitz and Rapid), each labelled with the position on the board
 (as a FEN), and the games themselves, with when each move was played. The videos show a 2D board beside the real one,
 and the labels are read from it. It is built the same way as
-[YunkerChess](https://huggingface.co/datasets/PBatch23888/yunker-chess),
-[ChessFlow](https://huggingface.co/datasets/PBatch23888/chessflow), and
-[MaDD Chess Club](https://huggingface.co/datasets/PBatch23888/madd-chess-club).
+[YunkerChess](https://huggingface.co/datasets/PBatch23888/chesscam-yunker),
+[ChessFlow](https://huggingface.co/datasets/PBatch23888/chesscam-chessflow), and
+[MaDD Chess Club](https://huggingface.co/datasets/PBatch23888/chesscam-madd-chess-club).
 
 **The dataset holds no images.** Each row names a YouTube video, a frame of it and the board region to crop. Make
 the crops with [`crop_charlotte_chess.py`](crop_charlotte_chess.py), which downloads the videos:

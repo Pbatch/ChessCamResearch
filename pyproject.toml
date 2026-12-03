@@ -55,8 +55,8 @@ dev = [
 synthetic = ["bpy==5.2.3"]
 # Running the app's model on TensorRT (camera_chess/videos/chesscam_model.py)
 tensorrt = ["tensorrt-cu13>=10,<11"]
-# Exporting the ChessVision-3LC weights to ONNX, once (camera_chess/videos/chessvision_3lc.py)
-chessvision-export = ["ultralytics==8.4.197"]
+# Training the YOLO overlay detector (scripts/overlay_benchmark/train_yolo.py)
+yolo = ["ultralytics==8.4.197"]
 # Submitting ChessQueries training runs to Modal (scripts/train_chessqueries_modal.py) and logging them to W&B.
 # The Modal image pins its own copy of the training dependencies; this group is the local side.
 modal = [
@@ -87,3 +87,7 @@ invalid-mutable-override = "ignore"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+markers = [
+    "data: tests that read local datasets under data/ (skip when absent)",
+    "slow: tests that instantiate full backbones or run heavy forward passes",
+]

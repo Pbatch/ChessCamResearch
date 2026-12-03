@@ -3,8 +3,7 @@ import numpy as np
 import pytest
 
 from camera_chess.videos import overlay_moves
-from camera_chess.videos.chessvision_3lc import SYMBOLS, UNKNOWN
-from camera_chess.videos.overlay_moves import candidates, mismatches, placement, track
+from camera_chess.videos.overlay_moves import SYMBOLS, UNKNOWN, candidates, mismatches, placement, track
 
 
 def test_placement_reads_every_square_in_python_chess_order():
@@ -77,7 +76,7 @@ class FakeClassifier:
 def run(monkeypatch, frames):
     """Tracks frames, one every 1 / FPS seconds"""
     timed = [(n / overlay_moves.FPS, f) for n, f in enumerate(frames)]
-    monkeypatch.setattr(overlay_moves, "read_frames", lambda path, roi, palette=None: iter(timed))
+    monkeypatch.setattr(overlay_moves, "read_frames", lambda path, roi: iter(timed))
     return track("video.mp4", None, FakeClassifier())
 
 
@@ -95,6 +94,19 @@ def test_follows_a_game_from_stable_frames(monkeypatch):
     assert game["start"] == 0.0 and game["end_mismatches"] == 0
     # Each move is timed at the first of its stable frames
     assert game["moves"] == [(0.4, "e2e4"), (1.0, "e7e5"), (1.8, "g1f3")]
+
+
+def test_follows_a_flipped_black_at_bottom_overlay(monkeypatch):
+    frames = [
+        overlay_of()[::-1],
+        *[overlay_of("e2e4")[::-1]] * 3,
+        *[overlay_of("e2e4", "c7c5")[::-1]] * 3,
+        *[overlay_of("e2e4", "c7c5", "g1f3")[::-1]] * 3,
+    ]
+    games = run(monkeypatch, frames)
+    assert len(games) == 1
+    assert games[0]["end_mismatches"] == 0
+    assert [m for _, m in games[0]["moves"]] == ["e2e4", "c7c5", "g1f3"]
 
 
 def test_two_moves_seen_at_once_are_both_taken(monkeypatch):
@@ -183,24 +195,31 @@ def test_a_cut_with_no_keyframe_in_reach_is_re_encoded(monkeypatch):
 
 def test_one_dataset_is_read_in_this_process_with_one_classifier(monkeypatch):
     built, written = [], []
-    monkeypatch.setattr(overlay_moves, "SquareClassifier", lambda: built.append(1) or "classifier")
+    monkeypatch.setattr(overlay_moves, "NanoClassifier", lambda: built.append(1) or "classifier")
     monkeypatch.setattr(overlay_moves, "video_path", lambda dataset: f"{dataset}.mp4")
     monkeypatch.setattr(overlay_moves, "load_config", lambda dataset: {"overlay_roi": [0, 0, 1, 1]})
     game = {"moves": [(1.0, "e2e4"), (2.0, "e7e5")], "end_mismatches": 0}
-    monkeypatch.setattr(
-        overlay_moves, "track", lambda path, roi, classifier, palette=None: [{**game, "read": (path, classifier)}]
-    )
+    monkeypatch.setattr(overlay_moves, "track", lambda path, roi, classifier: [{**game, "read": (path, classifier)}])
     monkeypatch.setattr(overlay_moves, "write", lambda dataset, games: written.append((dataset, games)))
     overlay_moves.main(["a"], jobs=4)
     assert built == [1]
     assert written == [("a", [{**game, "read": ("a.mp4", "classifier")}])]
 
 
-def test_repaint_paints_a_palettes_squares_as_yunkers():
-    from camera_chess.videos import find_overlay
-
-    light, dark = find_overlay.PALETTES["brown"]
-    piece = [250, 250, 250]
-    frame = np.array([[light, dark, piece]], dtype=np.uint8)
-    out = find_overlay.repaint(frame, "brown")
-    assert out.tolist() == [[find_overlay.PALETTES["yunker"][0], find_overlay.PALETTES["yunker"][1], piece]]
+def test_nano_falls_back_to_lite_when_unclean(monkeypatch):
+    built, written = [], []
+    monkeypatch.setattr(overlay_moves, "NanoClassifier", lambda: built.append("nano") or "nano")
+    monkeypatch.setattr(overlay_moves, "LiteClassifier", lambda: built.append("lite") or "lite")
+    monkeypatch.setattr(overlay_moves, "video_path", lambda dataset: f"{dataset}.mp4")
+    monkeypatch.setattr(overlay_moves, "load_config", lambda dataset: {"overlay_roi": [0, 0, 1, 1]})
+    good = {"moves": [(1.0, "e2e4"), (2.0, "e7e5")], "end_mismatches": 0}
+    bad = {"moves": [(1.0, "e2e4"), (2.0, "e7e5")], "end_mismatches": 4}
+    monkeypatch.setattr(
+        overlay_moves,
+        "track",
+        lambda path, roi, classifier: [{**(bad if classifier == "nano" else good), "by": classifier}],
+    )
+    monkeypatch.setattr(overlay_moves, "write", lambda dataset, games: written.append((dataset, games)))
+    overlay_moves.main(["a"], jobs=1)
+    assert built == ["nano", "lite"]
+    assert written == [("a", [{**good, "by": "lite"}])]

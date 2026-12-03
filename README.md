@@ -10,6 +10,7 @@ uv run python -m camera_chess.videos.overlay_moves -d yunker/Br8Y3kCJRCs
 uv run ruff check .
 uv run ty check
 uv run pytest
+uv run pytest -m "not slow and not data"  # fast local unit tests
 uv run pre-commit install  # once: ruff, ty and uv lock --check on each commit
 ```
 
@@ -18,7 +19,7 @@ uv run pre-commit install  # once: ruff, ty and uv lock --check on each commit
 The heaviest dependencies are in groups, so `uv sync` leaves them out; add `--group <name>` (or `--all-groups`) for:
 * `synthetic` - Blender as a module (`bpy`), for `camera_chess/synthetic/`
 * `tensorrt` - TensorRT, for `camera_chess/videos/chesscam_model.py`
-* `chessvision-export` - Ultralytics, to export the ChessVision-3LC weights once
+* `yolo` - Ultralytics, for training the 2D overlay detector (`scripts/overlay_benchmark/train_yolo.py`)
 
 A plain `uv sync` removes groups that aren't asked for, so keep passing them.
 
@@ -26,19 +27,19 @@ Copy `.env.example` to `.env` to put data, checkpoints or outputs on another dis
 gitignored `data/`; tests that need one skip when it isn't there.
 
 ## Layout
-* `camera_chess/chessqueries/` - ChessQueries: datasets, model, metrics and Lightning training
+* `camera_chess/chessqueries/` - ChessQueries: datasets (including the shared `VideoCropDataset` in `data/video_crops.py`), model, metrics and Lightning training
 * `camera_chess/labels/` - building and reviewing the ChessCam and SLCC labels
 * `camera_chess/synthetic/` - synthetic boards rendered with Blender (`bpy`), see its README
-* `camera_chess/videos/` - recorded games: downloading, drawing board regions (`roi_labeller`), reading the true
-  moves from the 2D overlay (`overlay_moves`), running the app's model (`chesscam_model`) and cutting training crops
-  (`make_training_data`); `config.py` reads `data/video_config.yaml`
-* `scripts/` - downloading and packing datasets, cross-dataset evaluation, ONNX/LiteRT/TensorRT export, and
-  training on Modal (see `scripts/train_chessqueries_modal.py`)
+* `camera_chess/videos/` - recorded games: shared YouTube source registry (`sources.py`), downloading (`harvest.py`), drawing board regions (`roi_labeller`), reading true moves from the 2D overlay (`overlay_moves`), running the app's model (`chesscam_model`), cutting training crops (`make_training_data`), and building Hugging Face datasets (`make_hf_dataset`); `config.py` reads `data/video_config.yaml`
+* `scripts/` - downloading and packing datasets, unified image evaluation (`eval_image_benchmark.py`), HF card rendering (`render_hf_card.py`), ONNX/LiteRT/TensorRT export, position-head training (`position/`), overlay & tracking benchmarks (`overlay_benchmark/`, `tracking_benchmark/`), and Modal training (`train_chessqueries_modal.py`)
+* `benchmarks/` - model registry (`models.json`) and canonical image/video evaluation JSONs
+* `hf/` - Hugging Face model and dataset cards (`chesscam-mobilenetv4/`, `yunker-chess/`, etc.)
+* `docs/` - architecture and export studies (e.g. `litert_ab_study.md`)
 
 ## Licenses
 This repo is under `LICENSE` (PolyForm Noncommercial 1.0.0), the license the ChessQueries code came with
 (`LICENSE.chessqueries`). The ChessQueries data is under `DATA_LICENSE.chessqueries` (CC BY-NC 4.0). ChessQ Lite
-is PolyForm Noncommercial, and the ChessVision-3LC weights are AGPL-3.0, so keep them out of anything shipped.
+is PolyForm Noncommercial, so keep it out of anything shipped.
 
 ## Links
 * Chesscog - https://github.com/georg-wolflein/chesscog

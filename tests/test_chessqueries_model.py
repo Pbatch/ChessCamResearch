@@ -5,6 +5,8 @@ import torch
 
 from camera_chess.chessqueries.models.chessqueries_model import ChessQueriesModel, HeadType
 
+pytestmark = pytest.mark.slow
+
 # 98 = 7*14, the smallest DINOv2 grid that still exercises the 8x8 pool.
 _X = torch.randint(0, 256, (2, 3, 98, 98)).float() / 255.0
 
@@ -82,3 +84,35 @@ def test_cnn_memory_projection_trains_with_a_frozen_encoder():
 def test_cnn_encoder_rejects_the_linear_head():
     with pytest.raises(ValueError, match="query head"):
         ChessQueriesModel(CNN, pretrained=False, head_type="linear")
+
+
+def test_cnn_fpn_fuse_and_half_ffn():
+    from camera_chess.chessqueries.train.lit import _spatial_attention_map
+
+    m = ChessQueriesModel(
+        CNN,
+        pretrained=False,
+        freeze_encoder=False,
+        decoder_layers=3,
+        decoder_ff_mult=2,
+        fpn_fuse=True,
+    ).eval()
+    assert not hasattr(m, "level_emb")
+    assert len(m.decoder.layers) == 3
+    assert m.decoder.layers[0].linear1.out_features == 2 * 256
+    x = torch.rand(2, 3, 128, 128)
+    with torch.no_grad():
+        memory = m.encode(x)
+        logits, weights = m.forward_with_attention(x)
+        torch.testing.assert_close(logits, m(x))
+        attn_map = _spatial_attention_map(m, weights, size=8)
+    # FPN fuses stride-32 into stride-16 (8x8 = 64 tokens, not 64 + 16)
+    assert memory.shape == (2, 64, 256)
+    assert weights.shape == (2, 64, 64)
+    assert attn_map.shape == (2, 64, 8, 8)
+    torch.testing.assert_close(attn_map.sum(dim=(-2, -1)), torch.ones(2, 64))
+
+
+def test_vit_rejects_fpn_fuse():
+    with pytest.raises(ValueError, match="CNN"):
+        ChessQueriesModel(pretrained=False, fpn_fuse=True)

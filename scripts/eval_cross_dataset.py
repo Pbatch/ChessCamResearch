@@ -37,9 +37,7 @@ from camera_chess.chessqueries.metrics.report import (
     write_eval_outputs,
 )
 from camera_chess.chessqueries.models.base import predict_all
-from camera_chess.chessqueries.models.checkpoint import load_safetensors_model, read_safetensors_metadata
-from camera_chess.chessqueries.models.chessqueries_model import ChessQueriesModel
-from camera_chess.chessqueries.train.lit import LitChessQueriesModel
+from camera_chess.chessqueries.models.checkpoint import load_checkpoint_model, read_safetensors_metadata
 from camera_chess.config import get_config
 
 
@@ -51,15 +49,6 @@ def _resolution(sample) -> float:
 
 # Pluggable per-sample numeric features for --subset-by (closed set; extend here).
 SUBSET_FEATURES = {"resolution": _resolution}
-
-
-def _load_model(checkpoint: Path, device: str) -> ChessQueriesModel:
-    """A .safetensors export (in its stored precision; FP32 on the CPU) or a Lightning .ckpt."""
-    if checkpoint.suffix == ".safetensors":
-        model = load_safetensors_model(checkpoint, device=device)
-        return model.float() if torch.device(device).type == "cpu" else model
-    lit = LitChessQueriesModel.load_from_checkpoint(str(checkpoint), map_location=device)
-    return lit.model.eval().to(device)
 
 
 def _quantile(values: list[float], f: float) -> float:
@@ -156,7 +145,7 @@ def main() -> None:
     except DatasetIncompleteError as exc:
         p.error(str(exc))
 
-    model = _load_model(args.checkpoint, args.device)
+    model = load_checkpoint_model(args.checkpoint, device=args.device)
     predicted = predict_all(
         model,
         ds,

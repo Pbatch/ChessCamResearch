@@ -5,9 +5,11 @@ import json
 import pytest
 
 from camera_chess.chessqueries.core import Split
-from camera_chess.chessqueries.data import ChessFlow, DatasetName
+from camera_chess.chessqueries.data import ChessFlow, DatasetName, VideoCropDataset, get_dataset
 from camera_chess.chessqueries.data.base import DATASET_REGISTRY
+from camera_chess.config import get_config
 from camera_chess.videos import make_hf_dataset
+from camera_chess.videos.sources import VIDEO_SOURCES
 
 FEN = "3b4/3B2k1/5pb1/p1pN3p/P1P1P2P/1P3K2/8/8"
 
@@ -50,3 +52,16 @@ def test_the_dataset_splits_are_written_to_the_crops_by_video(tmp_path, monkeypa
     make_hf_dataset.write_crop_splits(tmp_path, annotations, splits)
     written = json.loads((tmp_path / "annotations.json").read_text())
     assert [a["split"] for a in written] == ["train", "val", "test"]
+
+
+@pytest.mark.parametrize("source_name", list(VIDEO_SOURCES))
+def test_all_youtube_sources_share_video_crop_base(source_name):
+    ds_name = DatasetName(source_name)
+    # Trigger lazy registration without needing local crops on disk
+    try:
+        get_dataset(ds_name)
+    except FileNotFoundError:
+        pass
+    cls = DATASET_REGISTRY[ds_name]
+    assert issubclass(cls, VideoCropDataset)
+    assert cls.default_root() == get_config().DATA_ROOT / f"{source_name}_crops"

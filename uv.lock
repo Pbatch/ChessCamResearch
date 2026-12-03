@@ -168,9 +168,6 @@ dependencies = [
 ]
 
 [package.dev-dependencies]
-chessvision-export = [
-    { name = "ultralytics", marker = "sys_platform == 'linux'" },
-]
 dev = [
     { name = "pre-commit", marker = "sys_platform == 'linux'" },
     { name = "py-spy", marker = "sys_platform == 'linux'" },
@@ -187,6 +184,9 @@ synthetic = [
 ]
 tensorrt = [
     { name = "tensorrt-cu13", marker = "sys_platform == 'linux'" },
+]
+yolo = [
+    { name = "ultralytics", marker = "sys_platform == 'linux'" },
 ]
 
 [package.metadata]
@@ -219,7 +219,6 @@ requires-dist = [
 ]
 
 [package.metadata.requires-dev]
-chessvision-export = [{ name = "ultralytics", specifier = "==8.4.197" }]
 dev = [
     { name = "pre-commit", specifier = "==4.7.0" },
     { name = "py-spy", specifier = "==0.4.3" },
@@ -233,6 +232,7 @@ modal = [
 ]
 synthetic = [{ name = "bpy", specifier = "==5.2.3" }]
 tensorrt = [{ name = "tensorrt-cu13", specifier = ">=10,<11" }]
+yolo = [{ name = "ultralytics", specifier = "==8.4.197" }]
 
 [[package]]
 name = "cattrs"

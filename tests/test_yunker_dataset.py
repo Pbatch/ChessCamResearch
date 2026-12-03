@@ -32,7 +32,7 @@ def test_registered():
 def test_loads_train_crops_with_their_board_box(tmp_path):
     _crops(tmp_path, ["yunker_abc_001000", "yunker_abc_002000"])
     ds = Yunker(tmp_path)
-    assert ds.splits == (Split.TRAIN,)
+    assert ds.splits == (Split.TRAIN, Split.VAL, Split.TEST)
     train = ds.torch_dataset(Split.TRAIN).samples
     assert [s.sample_id for s in train] == ["yunker_abc_001000", "yunker_abc_002000"]
     assert train[0].board.placement == FEN
@@ -52,14 +52,26 @@ def test_joint_training_skips_val_for_a_source_without_one(monkeypatch):
     assert module.val_ds is not None and len(module.val_ds) == 1
 
 
-def test_joint_training_on_all_splits_has_no_val(monkeypatch):
-    sources = {DatasetName.CHESSCAM: (Split.TRAIN, Split.VAL, Split.TEST), DatasetName.YUNKER: (Split.TRAIN,)}
-    monkeypatch.setattr(lit, "get_dataset", lambda name: _fake_source(sources[name]))
-    module = lit.JointDataModule(tuple(sources), resolution=448, batch_size=2, workers=0, all_splits=True)
+def test_joint_training_never_loads_test_split(monkeypatch):
+    loaded: list[tuple[DatasetName, Split]] = []
+
+    def fake_source(name, splits):
+        def loader(split, **_):
+            loaded.append((name, split))
+            return [split]
+
+        return SimpleNamespace(splits=splits, torch_dataset=loader)
+
+    sources = {
+        DatasetName.CHESSCAM: (Split.TRAIN, Split.VAL, Split.TEST),
+        DatasetName.YUNKER: (Split.TRAIN, Split.VAL, Split.TEST),
+    }
+    monkeypatch.setattr(lit, "get_dataset", lambda name: fake_source(name, sources[name]))
+    module = lit.JointDataModule(tuple(sources), resolution=448, batch_size=2, workers=0)
     module.setup()
-    assert len(module.train_ds) == 4
-    assert module.val_ds is None
-    assert module.val_dataloader() == []
+    assert len(module.train_ds) == 2
+    assert module.val_ds is not None and len(module.val_ds) == 2
+    assert all(split != Split.TEST for _, split in loaded)
 
 
 def test_joint_training_needs_some_val_split(monkeypatch):

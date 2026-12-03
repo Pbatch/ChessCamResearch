@@ -4,7 +4,7 @@ The datasets are read where they are (DATA_ROOT, as for evaluation) instead of f
 written to outputs/local-training/runs/<run name>. Weights to start from or distil from are given as local paths.
 Logs to W&B like a Modal run, with the API key from the environment or ~/.netrc.
 
-Fine-tune the app model with ChessQ Lite V6 (scripts/tracking_benchmark/export_lite_v5.py --version v6) as its
+Fine-tune the app model with ChessQ Lite V6 (scripts/tracking_benchmark/export_chessq_lite.py --version v6) as its
 teacher, which fits a 6 GB GPU at batch 32:
 
     uv run python -m scripts.train_chessqueries_local --run-name mnv4-conv-m-320-kd-v5-ft-litev6 \
@@ -36,9 +36,7 @@ RECIPE: dict[str, Any] = {
     "lr_floor": 0.001,
     "augment": "geometric_mild",
     "gpu_augment": True,
-    "all_splits": True,
     "head_type": "query",
-    "decoder_layers": 4,
     "seed": 1,
     "eval_datasets": "",
 }
@@ -77,6 +75,9 @@ def main() -> None:
     parser.add_argument("--batch-size", type=int, default=32)
     parser.add_argument("--learning-rate", type=float, required=True)
     parser.add_argument("--warmup-epochs", type=int, default=1)
+    parser.add_argument("--decoder-layers", type=int, default=3)
+    parser.add_argument("--decoder-ff-mult", type=int, default=2)
+    parser.add_argument("--fpn-fuse", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--workers", type=int, default=8)
     parser.add_argument("--precision", default="bf16-mixed", choices=["32-true", "16-mixed", "bf16-mixed"])
     parser.add_argument(
@@ -100,6 +101,9 @@ def main() -> None:
         encoder_learning_rate=args.learning_rate,
         warmup_epochs=args.warmup_epochs,
         workers=args.workers,
+        decoder_layers=args.decoder_layers,
+        decoder_ff_mult=args.decoder_ff_mult,
+        fpn_fuse=args.fpn_fuse,
         init_weights=link(args.init_weights),
         distill_from=link(args.distill_from),
         distill_weight=args.distill_weight,

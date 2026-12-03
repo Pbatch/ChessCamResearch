@@ -63,7 +63,7 @@ Frames of over-the-board games from the YouTube channel
 [ChessFlow](https://www.youtube.com/@ChessHistoricalGames), each labelled with the position on the
 board (as a FEN), and the games themselves, with when each move was played. The videos show a 2D board beside the
 real one, and the labels are read from it. It is built the same way as
-[YunkerChess](https://huggingface.co/datasets/PBatch23888/yunker-chess), from another channel's videos: other
+[YunkerChess](https://huggingface.co/datasets/PBatch23888/chesscam-yunker), from another channel's videos: other
 events, venues, boards, pieces and camera angles.
 
 Most games are rapid and blitz, from the FIDE World Rapid & Blitz Championship 2025 and the FIDE World Rapid & Blitz

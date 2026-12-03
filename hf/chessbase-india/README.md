@@ -64,10 +64,10 @@ Frames of over-the-board rapid and blitz games from the YouTube channel
 Blitz Teams 2025/2026, National Rapid & Blitz 2024/2026, and FIDE World Rapid 2025), each labelled with the position
 on the board (as a FEN), and the games themselves, with when each move was played. The videos show a 2D board beside
 the real one, and the labels are read from it. It is built the same way as
-[YunkerChess](https://huggingface.co/datasets/PBatch23888/yunker-chess),
-[ChessFlow](https://huggingface.co/datasets/PBatch23888/chessflow),
-[MaDD Chess Club](https://huggingface.co/datasets/PBatch23888/madd-chess-club), and
-[Charlotte Chess Center](https://huggingface.co/datasets/PBatch23888/charlotte-chess).
+[YunkerChess](https://huggingface.co/datasets/PBatch23888/chesscam-yunker),
+[ChessFlow](https://huggingface.co/datasets/PBatch23888/chesscam-chessflow),
+[MaDD Chess Club](https://huggingface.co/datasets/PBatch23888/chesscam-madd-chess-club), and
+[Charlotte Chess Center](https://huggingface.co/datasets/PBatch23888/chesscam-charlotte-chess).
 
 **The dataset holds no images.** Each row names a YouTube video, a frame of it and the board region to crop. Make
 the crops with [`crop_chessbase_india.py`](crop_chessbase_india.py), which downloads the videos:

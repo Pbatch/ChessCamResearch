@@ -1,0 +1,2661 @@
+{
+  "detectors": [
+    "yolo26n"
+  ],
+  "videos": 87,
+  "wall_s": 22.85,
+  "avg_decode_ms": 240.8,
+  "summaries": {
+    "yolo26n": {
+      "overall": {
+        "pos": 60,
+        "neg": 27,
+        "tp90": 60,
+        "tp95": 60,
+        "missed": 0,
+        "low_iou": 0,
+        "tn": 24,
+        "fp": 3,
+        "median_iou": 0.9893,
+        "min_iou": 0.9745,
+        "median_edge_err": 2.0,
+        "p90_edge_err": 3.0,
+        "mean_ms": 56.4,
+        "failures": [
+          {
+            "dataset": "anna_cramling/YK7pOcXAFmc",
+            "kind": "fp",
+            "pred": [
+              128,
+              53,
+              474,
+              474
+            ],
+            "score": 0.6591,
+            "detail": "8/12 hits"
+          },
+          {
+            "dataset": "chessflow/HVvFHe_UJDI",
+            "kind": "fp",
+            "pred": [
+              142,
+              29,
+              81,
+              81
+            ],
+            "score": 0.9383,
+            "detail": "11/12 hits"
+          },
+          {
+            "dataset": "chessflow/zR7pJfUrK6o",
+            "kind": "fp",
+            "pred": [
+              441,
+              0,
+              422,
+              472
+            ],
+            "score": 0.7251,
+            "detail": "11/12 hits"
+          }
+        ]
+      },
+      "by_source": {
+        "anna_cramling": {
+          "pos": 10,
+          "neg": 5,
+          "tp90": 10,
+          "tp95": 10,
+          "missed": 0,
+          "low_iou": 0,
+          "tn": 4,
+          "fp": 1,
+          "median_iou": 0.9878,
+          "min_iou": 0.9767,
+          "median_edge_err": 2.0,
+          "p90_edge_err": 2.1,
+          "mean_ms": 79.8,
+          "failures": [
+            {
+              "dataset": "anna_cramling/YK7pOcXAFmc",
+              "kind": "fp",
+              "pred": [
+                128,
+                53,
+                474,
+                474
+              ],
+              "score": 0.6591,
+              "detail": "8/12 hits"
+            }
+          ]
+        },
+        "charlotte_chess": {
+          "pos": 10,
+          "neg": 5,
+          "tp90": 10,
+          "tp95": 10,
+          "missed": 0,
+          "low_iou": 0,
+          "tn": 5,
+          "fp": 0,
+          "median_iou": 0.989,
+          "min_iou": 0.9825,
+          "median_edge_err": 2.0,
+          "p90_edge_err": 2.1,
+          "mean_ms": 47.4,
+          "failures": []
+        },
+        "chessbase_india": {
+          "pos": 10,
+          "neg": 5,
+          "tp90": 10,
+          "tp95": 10,
+          "missed": 0,
+          "low_iou": 0,
+          "tn": 5,
+          "fp": 0,
+          "median_iou": 0.9876,
+          "min_iou": 0.9745,
+          "median_edge_err": 3.0,
+          "p90_edge_err": 3.0,
+          "mean_ms": 47.9,
+          "failures": []
+        },
+        "chessflow": {
+          "pos": 10,
+          "neg": 5,
+          "tp90": 10,
+          "tp95": 10,
+          "missed": 0,
+          "low_iou": 0,
+          "tn": 3,
+          "fp": 2,
+          "median_iou": 0.9891,
+          "min_iou": 0.9829,
+          "median_edge_err": 2.0,
+          "p90_edge_err": 3.1,
+          "mean_ms": 63.8,
+          "failures": [
+            {
+              "dataset": "chessflow/HVvFHe_UJDI",
+              "kind": "fp",
+              "pred": [
+                142,
+                29,
+                81,
+                81
+              ],
+              "score": 0.9383,
+              "detail": "11/12 hits"
+            },
+            {
+              "dataset": "chessflow/zR7pJfUrK6o",
+              "kind": "fp",
+              "pred": [
+                441,
+                0,
+                422,
+                472
+              ],
+              "score": 0.7251,
+              "detail": "11/12 hits"
+            }
+          ]
+        },
+        "madd_chess_club": {
+          "pos": 10,
+          "neg": 0,
+          "tp90": 10,
+          "tp95": 10,
+          "missed": 0,
+          "low_iou": 0,
+          "tn": 0,
+          "fp": 0,
+          "median_iou": 0.9897,
+          "min_iou": 0.9866,
+          "median_edge_err": 2.0,
+          "p90_edge_err": 3.1,
+          "mean_ms": 47.9,
+          "failures": []
+        },
+        "youtube": {
+          "pos": 0,
+          "neg": 2,
+          "tp90": 0,
+          "tp95": 0,
+          "missed": 0,
+          "low_iou": 0,
+          "tn": 2,
+          "fp": 0,
+          "median_iou": null,
+          "min_iou": null,
+          "median_edge_err": null,
+          "p90_edge_err": null,
+          "mean_ms": 57.0,
+          "failures": []
+        },
+        "yunker": {
+          "pos": 10,
+          "neg": 5,
+          "tp90": 10,
+          "tp95": 10,
+          "missed": 0,
+          "low_iou": 0,
+          "tn": 5,
+          "fp": 0,
+          "median_iou": 0.9894,
+          "min_iou": 0.9828,
+          "median_edge_err": 1.5,
+          "p90_edge_err": 3.0,
+          "mean_ms": 48.8,
+          "failures": []
+        }
+      }
+    }
+  },
+  "records": [
+    {
+      "dataset": "anna_cramling/-ctLawD0kR8",
+      "source": "anna_cramling",
+      "gt": [
+        498,
+        54,
+        301,
+        302
+      ],
+      "frames": 21,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 219.6,
+      "preds": {
+        "yolo26n": {
+          "box": [
+            496,
+            55,
+            305,
+            300
+          ],
+          "detail": "10/12 hits",
+          "score": 0.8784,
+          "iou": 0.9804,
+          "edge_err": 2,
+          "ms": 536.8
+        }
+      }
+    },
+    {
+      "dataset": "anna_cramling/6osewW7PQ_4",
+      "source": "anna_cramling",
+      "gt": [
+        497,
+        44,
+        302,
+        302
+      ],
+      "frames": 22,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 251.2,
+      "preds": {
+        "yolo26n": {
+          "box": [
+            497,
+            43,
+            304,
+            302
+          ],
+          "detail": "9/12 hits",
+          "score": 0.948,
+          "iou": 0.9869,
+          "edge_err": 2,
+          "ms": 54.8
+        }
+      }
+    },
+    {
+      "dataset": "anna_cramling/CCOQQbeP50o",
+      "source": "anna_cramling",
+      "gt": [
+        476,
+        38,
+        348,
+        349
+      ],
+      "frames": 23,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 259.4,
+      "preds": {
+        "yolo26n": {
+          "box": [
+            474,
+            38,
+            352,
+            349
+          ],
+          "detail": "10/12 hits",
+          "score": 0.9458,
+          "iou": 0.9886,
+          "edge_err": 2,
+          "ms": 52.2
+        }
+      }
+    },
+    {
+      "dataset": "anna_cramling/I0U4__8rESM",
+      "source": "anna_cramling",
+      "gt": [
+        503,
+        36,
+        270,
+        270
+      ],
+      "frames": 22,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 235.6,
+      "preds": {
+        "yolo26n": {
+          "box": [
+            502,
+            37,
+            271,
+            271
+          ],
+          "detail": "10/12 hits",
+          "score": 0.9441,
+          "iou": 0.9853,
+          "edge_err": 2,
+          "ms": 47.8
+        }
+      }
+    },
+    {
+      "dataset": "anna_cramling/NV1DgiKpprM",
+      "source": "anna_cramling",
+      "gt": [
+        59,
+        69,
+        437,
+        437
+      ],
+      "frames": 24,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 241.1,
+      "preds": {
+        "yolo26n": {
+          "box": [
+            59,
+            69,
+            439,
+            436
+          ],
+          "detail": "10/12 hits",
+          "score": 0.8902,
+          "iou": 0.9932,
+          "edge_err": 2,
+          "ms": 48.8
+        }
+      }
+    },
+    {
+      "dataset": "anna_cramling/WrlNIgPjfeo",
+      "source": "anna_cramling",
+      "gt": [
+        497,
+        29,
+        302,
+        302
+      ],
+      "frames": 22,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 190.7,
+      "preds": {
+        "yolo26n": {
+          "box": [
+            497,
+            28,
+            304,
+            303
+          ],
+          "detail": "10/12 hits",
+          "score": 0.9511,
+          "iou": 0.9901,
+          "edge_err": 2,
+          "ms": 48.6
+        }
+      }
+    },
+    {
+      "dataset": "anna_cramling/bqDtjC9QPQQ",
+      "source": "anna_cramling",
+      "gt": [
+        488,
+        1,
+        254,
+        254
+      ],
+      "frames": 19,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 162.7,
+      "preds": {
+        "yolo26n": {
+          "box": [
+            489,
+            3,
+            252,
+            254
+          ],
+          "detail": "12/12 hits",
+          "score": 0.7964,
+          "iou": 0.9767,
+          "edge_err": 2,
+          "ms": 47.1
+        }
+      }
+    },
+    {
+      "dataset": "anna_cramling/kaumee1cnBI",
+      "source": "anna_cramling",
+      "gt": [
+        476,
+        45,
+        348,
+        349
+      ],
+      "frames": 22,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 228.4,
+      "preds": {
+        "yolo26n": {
+          "box": [
+            475,
+            46,
+            350,
+            348
+          ],
+          "detail": "9/12 hits",
+          "score": 0.9155,
+          "iou": 0.9915,
+          "edge_err": 1,
+          "ms": 47.7
+        }
+      }
+    },
+    {
+      "dataset": "anna_cramling/rvhtYLkbeDg",
+      "source": "anna_cramling",
+      "gt": [
+        492,
+        21,
+        312,
+        310
+      ],
+      "frames": 22,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 188.9,
+      "preds": {
+        "yolo26n": {
+          "box": [
+            492,
+            21,
+            314,
+            311
+          ],
+          "detail": "9/12 hits",
+          "score": 0.9479,
+          "iou": 0.9904,
+          "edge_err": 2,
+          "ms": 48.3
+        }
+      }
+    },
+    {
+      "dataset": "anna_cramling/zDB6ZO490vA",
+      "source": "anna_cramling",
+      "gt": [
+        497,
+        23,
+        302,
+        304
+      ],
+      "frames": 22,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 240.5,
+      "preds": {
+        "yolo26n": {
+          "box": [
+            497,
+            23,
+            305,
+            303
+          ],
+          "detail": "8/12 hits",
+          "score": 0.9517,
+          "iou": 0.9869,
+          "edge_err": 3,
+          "ms": 49.5
+        }
+      }
+    },
+    {
+      "dataset": "anna_cramling/-flIJfo_RI4",
+      "source": "anna_cramling",
+      "gt": null,
+      "frames": 23,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 208.0,
+      "preds": {
+        "yolo26n": {
+          "box": null,
+          "detail": "no overlay found (0/12 hits)",
+          "score": 0.0054,
+          "iou": null,
+          "edge_err": null,
+          "ms": 46.7
+        }
+      }
+    },
+    {
+      "dataset": "anna_cramling/HuGW__Sz51M",
+      "source": "anna_cramling",
+      "gt": null,
+      "frames": 12,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 1515.9,
+      "preds": {
+        "yolo26n": {
+          "box": null,
+          "detail": "no overlay found (0/12 hits)",
+          "score": 0.083,
+          "iou": null,
+          "edge_err": null,
+          "ms": 42.0
+        }
+      }
+    },
+    {
+      "dataset": "anna_cramling/YK7pOcXAFmc",
+      "source": "anna_cramling",
+      "gt": null,
+      "frames": 12,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 893.0,
+      "preds": {
+        "yolo26n": {
+          "box": [
+            128,
+            53,
+            474,
+            474
+          ],
+          "detail": "8/12 hits",
+          "score": 0.6591,
+          "iou": null,
+          "edge_err": null,
+          "ms": 39.3
+        }
+      }
+    },
+    {
+      "dataset": "anna_cramling/mNZ2Z_6gJFw",
+      "source": "anna_cramling",
+      "gt": null,
+      "frames": 12,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 1861.3,
+      "preds": {
+        "yolo26n": {
+          "box": null,
+          "detail": "no overlay found (0/12 hits)",
+          "score": 0.0468,
+          "iou": null,
+          "edge_err": null,
+          "ms": 38.5
+        }
+      }
+    },
+    {
+      "dataset": "anna_cramling/zjY9lkebcpI",
+      "source": "anna_cramling",
+      "gt": null,
+      "frames": 24,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 180.8,
+      "preds": {
+        "yolo26n": {
+          "box": null,
+          "detail": "no overlay found (0/12 hits)",
+          "score": 0.0524,
+          "iou": null,
+          "edge_err": null,
+          "ms": 49.2
+        }
+      }
+    },
+    {
+      "dataset": "charlotte_chess/0ghjfFhf0Cw",
+      "source": "charlotte_chess",
+      "gt": [
+        495,
+        24,
+        282,
+        283
+      ],
+      "frames": 20,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 156.0,
+      "preds": {
+        "yolo26n": {
+          "box": [
+            494,
+            25,
+            285,
+            283
+          ],
+          "detail": "11/12 hits",
+          "score": 0.9465,
+          "iou": 0.9825,
+          "edge_err": 2,
+          "ms": 48.7
+        }
+      }
+    },
+    {
+      "dataset": "charlotte_chess/91Je5W8vs1g",
+      "source": "charlotte_chess",
+      "gt": [
+        492,
+        21,
+        288,
+        288
+      ],
+      "frames": 24,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 189.9,
+      "preds": {
+        "yolo26n": {
+          "box": [
+            491,
+            22,
+            289,
+            287
+          ],
+          "detail": "11/12 hits",
+          "score": 0.9479,
+          "iou": 0.9931,
+          "edge_err": 1,
+          "ms": 47.9
+        }
+      }
+    },
+    {
+      "dataset": "charlotte_chess/CqfUItf3baM",
+      "source": "charlotte_chess",
+      "gt": [
+        462,
+        18,
+        347,
+        346
+      ],
+      "frames": 19,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 221.2,
+      "preds": {
+        "yolo26n": {
+          "box": [
+            461,
+            18,
+            350,
+            346
+          ],
+          "detail": "11/12 hits",
+          "score": 0.945,
+          "iou": 0.9914,
+          "edge_err": 2,
+          "ms": 47.9
+        }
+      }
+    },
+    {
+      "dataset": "charlotte_chess/J3TyKfdxeXs",
+      "source": "charlotte_chess",
+      "gt": [
+        504,
+        9,
+        296,
+        296
+      ],
+      "frames": 20,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 317.5,
+      "preds": {
+        "yolo26n": {
+          "box": [
+            504,
+            8,
+            299,
+            296
+          ],
+          "detail": "11/12 hits",
+          "score": 0.948,
+          "iou": 0.9833,
+          "edge_err": 3,
+          "ms": 47.2
+        }
+      }
+    },
+    {
+      "dataset": "charlotte_chess/MlhTb08gGwg",
+      "source": "charlotte_chess",
+      "gt": [
+        471,
+        39,
+        326,
+        326
+      ],
+      "frames": 22,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 288.3,
+      "preds": {
+        "yolo26n": {
+          "box": [
+            470,
+            40,
+            329,
+            325
+          ],
+          "detail": "10/12 hits",
+          "score": 0.9457,
+          "iou": 0.9879,
+          "edge_err": 2,
+          "ms": 47.9
+        }
+      }
+    },
+    {
+      "dataset": "charlotte_chess/QTz0pFiAMTs",
+      "source": "charlotte_chess",
+      "gt": [
+        492,
+        6,
+        287,
+        286
+      ],
+      "frames": 21,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 193.5,
+      "preds": {
+        "yolo26n": {
+          "box": [
+            492,
+            6,
+            289,
+            288
+          ],
+          "detail": "11/12 hits",
+          "score": 0.9463,
+          "iou": 0.9862,
+          "edge_err": 2,
+          "ms": 49.6
+        }
+      }
+    },
+    {
+      "dataset": "charlotte_chess/cOWNZPc-GN0",
+      "source": "charlotte_chess",
+      "gt": [
+        445,
+        3,
+        379,
+        379
+      ],
+      "frames": 22,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 152.4,
+      "preds": {
+        "yolo26n": {
+          "box": [
+            445,
+            3,
+            381,
+            378
+          ],
+          "detail": "11/12 hits",
+          "score": 0.9416,
+          "iou": 0.9921,
+          "edge_err": 2,
+          "ms": 47.1
+        }
+      }
+    },
+    {
+      "dataset": "charlotte_chess/lKLa1Gdrwq0",
+      "source": "charlotte_chess",
+      "gt": [
+        77,
+        61,
+        408,
+        408
+      ],
+      "frames": 19,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 129.0,
+      "preds": {
+        "yolo26n": {
+          "box": [
+            76,
+            61,
+            411,
+            410
+          ],
+          "detail": "6/12 hits",
+          "score": 0.8106,
+          "iou": 0.9879,
+          "edge_err": 2,
+          "ms": 46.7
+        }
+      }
+    },
+    {
+      "dataset": "charlotte_chess/owHQi5glAIs",
+      "source": "charlotte_chess",
+      "gt": [
+        485,
+        7,
+        301,
+        301
+      ],
+      "frames": 21,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 228.4,
+      "preds": {
+        "yolo26n": {
+          "box": [
+            485,
+            6,
+            303,
+            302
+          ],
+          "detail": "11/12 hits",
+          "score": 0.9381,
+          "iou": 0.9901,
+          "edge_err": 2,
+          "ms": 48.1
+        }
+      }
+    },
+    {
+      "dataset": "charlotte_chess/xUU0nLm7sTY",
+      "source": "charlotte_chess",
+      "gt": [
+        453,
+        11,
+        365,
+        365
+      ],
+      "frames": 22,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 201.1,
+      "preds": {
+        "yolo26n": {
+          "box": [
+            452,
+            11,
+            367,
+            366
+          ],
+          "detail": "11/12 hits",
+          "score": 0.9418,
+          "iou": 0.9918,
+          "edge_err": 1,
+          "ms": 48.6
+        }
+      }
+    },
+    {
+      "dataset": "charlotte_chess/07FmnourqVE",
+      "source": "charlotte_chess",
+      "gt": null,
+      "frames": 19,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 133.4,
+      "preds": {
+        "yolo26n": {
+          "box": null,
+          "detail": "no overlay found (0/12 hits)",
+          "score": 0.0109,
+          "iou": null,
+          "edge_err": null,
+          "ms": 45.9
+        }
+      }
+    },
+    {
+      "dataset": "charlotte_chess/GpLI9T0oICQ",
+      "source": "charlotte_chess",
+      "gt": null,
+      "frames": 21,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 126.1,
+      "preds": {
+        "yolo26n": {
+          "box": null,
+          "detail": "no overlay found (0/12 hits)",
+          "score": 0.0045,
+          "iou": null,
+          "edge_err": null,
+          "ms": 46.2
+        }
+      }
+    },
+    {
+      "dataset": "charlotte_chess/Udv9wH1re1s",
+      "source": "charlotte_chess",
+      "gt": null,
+      "frames": 20,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 130.7,
+      "preds": {
+        "yolo26n": {
+          "box": null,
+          "detail": "no overlay found (0/12 hits)",
+          "score": 0.0495,
+          "iou": null,
+          "edge_err": null,
+          "ms": 45.7
+        }
+      }
+    },
+    {
+      "dataset": "charlotte_chess/e2FHE53pJ0Q",
+      "source": "charlotte_chess",
+      "gt": null,
+      "frames": 20,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 190.8,
+      "preds": {
+        "yolo26n": {
+          "box": null,
+          "detail": "no overlay found (0/12 hits)",
+          "score": 0.0112,
+          "iou": null,
+          "edge_err": null,
+          "ms": 46.2
+        }
+      }
+    },
+    {
+      "dataset": "charlotte_chess/xHFxdc58PsU",
+      "source": "charlotte_chess",
+      "gt": null,
+      "frames": 20,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 132.7,
+      "preds": {
+        "yolo26n": {
+          "box": null,
+          "detail": "no overlay found (1/12 hits)",
+          "score": 0.9518,
+          "iou": null,
+          "edge_err": null,
+          "ms": 46.6
+        }
+      }
+    },
+    {
+      "dataset": "chessbase_india/1TTx23hYMe4",
+      "source": "chessbase_india",
+      "gt": [
+        460,
+        5,
+        330,
+        330
+      ],
+      "frames": 24,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 168.0,
+      "preds": {
+        "yolo26n": {
+          "box": [
+            459,
+            4,
+            334,
+            331
+          ],
+          "detail": "10/12 hits",
+          "score": 0.94,
+          "iou": 0.985,
+          "edge_err": 3,
+          "ms": 50.5
+        }
+      }
+    },
+    {
+      "dataset": "chessbase_india/BNUtJLkJins",
+      "source": "chessbase_india",
+      "gt": [
+        523,
+        5,
+        272,
+        272
+      ],
+      "frames": 22,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 258.7,
+      "preds": {
+        "yolo26n": {
+          "box": [
+            526,
+            7,
+            268,
+            271
+          ],
+          "detail": "10/12 hits",
+          "score": 0.8796,
+          "iou": 0.9745,
+          "edge_err": 3,
+          "ms": 47.1
+        }
+      }
+    },
+    {
+      "dataset": "chessbase_india/HLVP-Qt3kAU",
+      "source": "chessbase_india",
+      "gt": [
+        464,
+        3,
+        276,
+        275
+      ],
+      "frames": 22,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 199.4,
+      "preds": {
+        "yolo26n": {
+          "box": [
+            464,
+            3,
+            276,
+            274
+          ],
+          "detail": "10/12 hits",
+          "score": 0.8838,
+          "iou": 0.9964,
+          "edge_err": 1,
+          "ms": 45.7
+        }
+      }
+    },
+    {
+      "dataset": "chessbase_india/LRZn8t3XQWM",
+      "source": "chessbase_india",
+      "gt": [
+        478,
+        4,
+        299,
+        299
+      ],
+      "frames": 23,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 177.6,
+      "preds": {
+        "yolo26n": {
+          "box": [
+            477,
+            3,
+            302,
+            300
+          ],
+          "detail": "9/12 hits",
+          "score": 0.9072,
+          "iou": 0.9868,
+          "edge_err": 2,
+          "ms": 45.8
+        }
+      }
+    },
+    {
+      "dataset": "chessbase_india/VcbpSE-BVdM",
+      "source": "chessbase_india",
+      "gt": [
+        461,
+        1,
+        315,
+        315
+      ],
+      "frames": 22,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 213.3,
+      "preds": {
+        "yolo26n": {
+          "box": [
+            461,
+            1,
+            318,
+            314
+          ],
+          "detail": "9/12 hits",
+          "score": 0.9171,
+          "iou": 0.9875,
+          "edge_err": 3,
+          "ms": 46.8
+        }
+      }
+    },
+    {
+      "dataset": "chessbase_india/ZluwPuhuTvc",
+      "source": "chessbase_india",
+      "gt": [
+        493,
+        13,
+        318,
+        318
+      ],
+      "frames": 22,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 156.2,
+      "preds": {
+        "yolo26n": {
+          "box": [
+            492,
+            14,
+            321,
+            317
+          ],
+          "detail": "9/12 hits",
+          "score": 0.9342,
+          "iou": 0.9876,
+          "edge_err": 2,
+          "ms": 46.2
+        }
+      }
+    },
+    {
+      "dataset": "chessbase_india/mNGCEuk_dXY",
+      "source": "chessbase_india",
+      "gt": [
+        502,
+        23,
+        334,
+        334
+      ],
+      "frames": 23,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 223.4,
+      "preds": {
+        "yolo26n": {
+          "box": [
+            502,
+            23,
+            337,
+            334
+          ],
+          "detail": "10/12 hits",
+          "score": 0.9533,
+          "iou": 0.9911,
+          "edge_err": 3,
+          "ms": 47.0
+        }
+      }
+    },
+    {
+      "dataset": "chessbase_india/q3pE_J8b018",
+      "source": "chessbase_india",
+      "gt": [
+        478,
+        6,
+        298,
+        298
+      ],
+      "frames": 22,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 165.8,
+      "preds": {
+        "yolo26n": {
+          "box": [
+            479,
+            4,
+            300,
+            299
+          ],
+          "detail": "9/12 hits",
+          "score": 0.9024,
+          "iou": 0.9769,
+          "edge_err": 3,
+          "ms": 50.0
+        }
+      }
+    },
+    {
+      "dataset": "chessbase_india/wGLA4uepzXU",
+      "source": "chessbase_india",
+      "gt": [
+        457,
+        6,
+        405,
+        405
+      ],
+      "frames": 22,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 179.2,
+      "preds": {
+        "yolo26n": {
+          "box": [
+            457,
+            6,
+            408,
+            406
+          ],
+          "detail": "6/12 hits",
+          "score": 0.9232,
+          "iou": 0.9902,
+          "edge_err": 3,
+          "ms": 46.7
+        }
+      }
+    },
+    {
+      "dataset": "chessbase_india/zbgh5RcqLZI",
+      "source": "chessbase_india",
+      "gt": [
+        470,
+        9,
+        331,
+        330
+      ],
+      "frames": 22,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 168.9,
+      "preds": {
+        "yolo26n": {
+          "box": [
+            469,
+            9,
+            334,
+            330
+          ],
+          "detail": "10/12 hits",
+          "score": 0.8864,
+          "iou": 0.991,
+          "edge_err": 2,
+          "ms": 50.2
+        }
+      }
+    },
+    {
+      "dataset": "chessbase_india/0IxmCPFhYak",
+      "source": "chessbase_india",
+      "gt": null,
+      "frames": 20,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 151.2,
+      "preds": {
+        "yolo26n": {
+          "box": null,
+          "detail": "no overlay found (0/12 hits)",
+          "score": 0.1023,
+          "iou": null,
+          "edge_err": null,
+          "ms": 48.2
+        }
+      }
+    },
+    {
+      "dataset": "chessbase_india/B4HJrPFIOok",
+      "source": "chessbase_india",
+      "gt": null,
+      "frames": 23,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 238.7,
+      "preds": {
+        "yolo26n": {
+          "box": null,
+          "detail": "no overlay found (0/12 hits)",
+          "score": 0.0564,
+          "iou": null,
+          "edge_err": null,
+          "ms": 47.2
+        }
+      }
+    },
+    {
+      "dataset": "chessbase_india/KsK5vaWv1hg",
+      "source": "chessbase_india",
+      "gt": null,
+      "frames": 18,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 168.0,
+      "preds": {
+        "yolo26n": {
+          "box": null,
+          "detail": "moves (6/11 off-median)",
+          "score": 0.8083,
+          "iou": null,
+          "edge_err": null,
+          "ms": 50.3
+        }
+      }
+    },
+    {
+      "dataset": "chessbase_india/Nxq2uyVtrRQ",
+      "source": "chessbase_india",
+      "gt": null,
+      "frames": 22,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 177.4,
+      "preds": {
+        "yolo26n": {
+          "box": null,
+          "detail": "no overlay found (0/12 hits)",
+          "score": 0.1529,
+          "iou": null,
+          "edge_err": null,
+          "ms": 50.6
+        }
+      }
+    },
+    {
+      "dataset": "chessbase_india/vob5bvuXOVQ",
+      "source": "chessbase_india",
+      "gt": null,
+      "frames": 16,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 135.2,
+      "preds": {
+        "yolo26n": {
+          "box": null,
+          "detail": "no overlay found (1/12 hits)",
+          "score": 0.8235,
+          "iou": null,
+          "edge_err": null,
+          "ms": 45.8
+        }
+      }
+    },
+    {
+      "dataset": "chessflow/-0BTUb91uA4",
+      "source": "chessflow",
+      "gt": [
+        472,
+        1,
+        369,
+        368
+      ],
+      "frames": 21,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 166.0,
+      "preds": {
+        "yolo26n": {
+          "box": [
+            470,
+            0,
+            372,
+            369
+          ],
+          "detail": "10/12 hits",
+          "score": 0.9419,
+          "iou": 0.9892,
+          "edge_err": 2,
+          "ms": 46.9
+        }
+      }
+    },
+    {
+      "dataset": "chessflow/5cdfrg6QPzU",
+      "source": "chessflow",
+      "gt": [
+        430,
+        1,
+        447,
+        450
+      ],
+      "frames": 21,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 154.3,
+      "preds": {
+        "yolo26n": {
+          "box": [
+            433,
+            1,
+            444,
+            450
+          ],
+          "detail": "11/12 hits",
+          "score": 0.9036,
+          "iou": 0.9933,
+          "edge_err": 3,
+          "ms": 45.9
+        }
+      }
+    },
+    {
+      "dataset": "chessflow/DbfA7GtnvaM",
+      "source": "chessflow",
+      "gt": [
+        417,
+        0,
+        442,
+        442
+      ],
+      "frames": 22,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 338.4,
+      "preds": {
+        "yolo26n": {
+          "box": [
+            415,
+            0,
+            447,
+            442
+          ],
+          "detail": "10/12 hits",
+          "score": 0.7469,
+          "iou": 0.9888,
+          "edge_err": 3,
+          "ms": 48.2
+        }
+      }
+    },
+    {
+      "dataset": "chessflow/JyvuhvoVNyc",
+      "source": "chessflow",
+      "gt": [
+        480,
+        0,
+        347,
+        346
+      ],
+      "frames": 23,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 233.9,
+      "preds": {
+        "yolo26n": {
+          "box": [
+            480,
+            0,
+            351,
+            348
+          ],
+          "detail": "12/12 hits",
+          "score": 0.953,
+          "iou": 0.9829,
+          "edge_err": 4,
+          "ms": 47.9
+        }
+      }
+    },
+    {
+      "dataset": "chessflow/Q6Yrn35dgJw",
+      "source": "chessflow",
+      "gt": [
+        475,
+        7,
+        361,
+        360
+      ],
+      "frames": 23,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 227.3,
+      "preds": {
+        "yolo26n": {
+          "box": [
+            474,
+            6,
+            362,
+            359
+          ],
+          "detail": "12/12 hits",
+          "score": 0.9394,
+          "iou": 0.989,
+          "edge_err": 2,
+          "ms": 45.8
+        }
+      }
+    },
+    {
+      "dataset": "chessflow/ZOM5uucCoi0",
+      "source": "chessflow",
+      "gt": [
+        467,
+        0,
+        360,
+        358
+      ],
+      "frames": 22,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 200.2,
+      "preds": {
+        "yolo26n": {
+          "box": [
+            467,
+            1,
+            361,
+            358
+          ],
+          "detail": "11/12 hits",
+          "score": 0.9356,
+          "iou": 0.9917,
+          "edge_err": 1,
+          "ms": 45.5
+        }
+      }
+    },
+    {
+      "dataset": "chessflow/eyuzupML55w",
+      "source": "chessflow",
+      "gt": [
+        454,
+        0,
+        406,
+        403
+      ],
+      "frames": 22,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 163.5,
+      "preds": {
+        "yolo26n": {
+          "box": [
+            452,
+            0,
+            411,
+            402
+          ],
+          "detail": "12/12 hits",
+          "score": 0.9379,
+          "iou": 0.9854,
+          "edge_err": 3,
+          "ms": 46.6
+        }
+      }
+    },
+    {
+      "dataset": "chessflow/mPaM5LLaRdY",
+      "source": "chessflow",
+      "gt": [
+        498,
+        1,
+        280,
+        280
+      ],
+      "frames": 21,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 161.6,
+      "preds": {
+        "yolo26n": {
+          "box": [
+            498,
+            2,
+            280,
+            278
+          ],
+          "detail": "11/12 hits",
+          "score": 0.9234,
+          "iou": 0.9929,
+          "edge_err": 1,
+          "ms": 49.0
+        }
+      }
+    },
+    {
+      "dataset": "chessflow/s30nJfXoHeA",
+      "source": "chessflow",
+      "gt": [
+        427,
+        7,
+        399,
+        400
+      ],
+      "frames": 22,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 175.5,
+      "preds": {
+        "yolo26n": {
+          "box": [
+            426,
+            9,
+            402,
+            398
+          ],
+          "detail": "11/12 hits",
+          "score": 0.9418,
+          "iou": 0.9876,
+          "edge_err": 2,
+          "ms": 46.0
+        }
+      }
+    },
+    {
+      "dataset": "chessflow/zzYrPVz5Pio",
+      "source": "chessflow",
+      "gt": [
+        460,
+        16,
+        362,
+        362
+      ],
+      "frames": 22,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 212.8,
+      "preds": {
+        "yolo26n": {
+          "box": [
+            458,
+            16,
+            363,
+            362
+          ],
+          "detail": "10/12 hits",
+          "score": 0.9224,
+          "iou": 0.9918,
+          "edge_err": 2,
+          "ms": 44.9
+        }
+      }
+    },
+    {
+      "dataset": "chessflow/002WEdLYhhY",
+      "source": "chessflow",
+      "gt": null,
+      "frames": 22,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 176.9,
+      "preds": {
+        "yolo26n": {
+          "box": null,
+          "detail": "no overlay found (0/12 hits)",
+          "score": 0.0164,
+          "iou": null,
+          "edge_err": null,
+          "ms": 46.2
+        }
+      }
+    },
+    {
+      "dataset": "chessflow/HVvFHe_UJDI",
+      "source": "chessflow",
+      "gt": null,
+      "frames": 16,
+      "shape": [
+        640,
+        360
+      ],
+      "decode_ms": 48.1,
+      "preds": {
+        "yolo26n": {
+          "box": [
+            142,
+            29,
+            81,
+            81
+          ],
+          "detail": "11/12 hits",
+          "score": 0.9383,
+          "iou": null,
+          "edge_err": null,
+          "ms": 173.7
+        }
+      }
+    },
+    {
+      "dataset": "chessflow/Zb0_08UsVww",
+      "source": "chessflow",
+      "gt": null,
+      "frames": 23,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 156.2,
+      "preds": {
+        "yolo26n": {
+          "box": null,
+          "detail": "no overlay found (0/12 hits)",
+          "score": 0.0211,
+          "iou": null,
+          "edge_err": null,
+          "ms": 180.1
+        }
+      }
+    },
+    {
+      "dataset": "chessflow/l1MQU8AvsYU",
+      "source": "chessflow",
+      "gt": null,
+      "frames": 21,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 178.7,
+      "preds": {
+        "yolo26n": {
+          "box": null,
+          "detail": "no overlay found (0/12 hits)",
+          "score": 0.0041,
+          "iou": null,
+          "edge_err": null,
+          "ms": 44.7
+        }
+      }
+    },
+    {
+      "dataset": "chessflow/zR7pJfUrK6o",
+      "source": "chessflow",
+      "gt": null,
+      "frames": 22,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 231.0,
+      "preds": {
+        "yolo26n": {
+          "box": [
+            441,
+            0,
+            422,
+            472
+          ],
+          "detail": "11/12 hits",
+          "score": 0.7251,
+          "iou": null,
+          "edge_err": null,
+          "ms": 46.0
+        }
+      }
+    },
+    {
+      "dataset": "madd_chess_club/EsbrzaLGmLs",
+      "source": "madd_chess_club",
+      "gt": [
+        509,
+        19,
+        408,
+        408
+      ],
+      "frames": 21,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 227.6,
+      "preds": {
+        "yolo26n": {
+          "box": [
+            509,
+            19,
+            412,
+            408
+          ],
+          "detail": "11/12 hits",
+          "score": 0.9026,
+          "iou": 0.9903,
+          "edge_err": 4,
+          "ms": 45.6
+        }
+      }
+    },
+    {
+      "dataset": "madd_chess_club/FD3B1Q2Pxf4",
+      "source": "madd_chess_club",
+      "gt": [
+        449,
+        44,
+        376,
+        376
+      ],
+      "frames": 24,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 202.0,
+      "preds": {
+        "yolo26n": {
+          "box": [
+            448,
+            45,
+            379,
+            375
+          ],
+          "detail": "10/12 hits",
+          "score": 0.939,
+          "iou": 0.9895,
+          "edge_err": 2,
+          "ms": 46.0
+        }
+      }
+    },
+    {
+      "dataset": "madd_chess_club/MM3U5ALiUK4",
+      "source": "madd_chess_club",
+      "gt": [
+        449,
+        65,
+        376,
+        376
+      ],
+      "frames": 20,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 165.1,
+      "preds": {
+        "yolo26n": {
+          "box": [
+            448,
+            65,
+            379,
+            376
+          ],
+          "detail": "11/12 hits",
+          "score": 0.9431,
+          "iou": 0.9921,
+          "edge_err": 2,
+          "ms": 50.6
+        }
+      }
+    },
+    {
+      "dataset": "madd_chess_club/YNNi6_vsSZY",
+      "source": "madd_chess_club",
+      "gt": [
+        436,
+        19,
+        408,
+        408
+      ],
+      "frames": 24,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 324.3,
+      "preds": {
+        "yolo26n": {
+          "box": [
+            436,
+            19,
+            411,
+            408
+          ],
+          "detail": "10/12 hits",
+          "score": 0.9216,
+          "iou": 0.9927,
+          "edge_err": 3,
+          "ms": 49.1
+        }
+      }
+    },
+    {
+      "dataset": "madd_chess_club/hLdfJ-XNw4U",
+      "source": "madd_chess_club",
+      "gt": [
+        451,
+        16,
+        392,
+        392
+      ],
+      "frames": 21,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 167.3,
+      "preds": {
+        "yolo26n": {
+          "box": [
+            450,
+            19,
+            393,
+            390
+          ],
+          "detail": "12/12 hits",
+          "score": 0.8909,
+          "iou": 0.9873,
+          "edge_err": 3,
+          "ms": 49.4
+        }
+      }
+    },
+    {
+      "dataset": "madd_chess_club/nCATldOreV0",
+      "source": "madd_chess_club",
+      "gt": [
+        409,
+        15,
+        368,
+        368
+      ],
+      "frames": 23,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 202.1,
+      "preds": {
+        "yolo26n": {
+          "box": [
+            408,
+            15,
+            371,
+            368
+          ],
+          "detail": "10/12 hits",
+          "score": 0.9452,
+          "iou": 0.9919,
+          "edge_err": 2,
+          "ms": 46.2
+        }
+      }
+    },
+    {
+      "dataset": "madd_chess_club/oo2fQEuzIaU",
+      "source": "madd_chess_club",
+      "gt": [
+        449,
+        65,
+        376,
+        375
+      ],
+      "frames": 23,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 176.8,
+      "preds": {
+        "yolo26n": {
+          "box": [
+            448,
+            65,
+            379,
+            376
+          ],
+          "detail": "11/12 hits",
+          "score": 0.9442,
+          "iou": 0.9894,
+          "edge_err": 2,
+          "ms": 46.6
+        }
+      }
+    },
+    {
+      "dataset": "madd_chess_club/uQSDYw7YZgs",
+      "source": "madd_chess_club",
+      "gt": [
+        420,
+        37,
+        391,
+        391
+      ],
+      "frames": 24,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 203.0,
+      "preds": {
+        "yolo26n": {
+          "box": [
+            419,
+            37,
+            394,
+            390
+          ],
+          "detail": "11/12 hits",
+          "score": 0.9361,
+          "iou": 0.9899,
+          "edge_err": 2,
+          "ms": 51.8
+        }
+      }
+    },
+    {
+      "dataset": "madd_chess_club/u_6PnZzS-Sk",
+      "source": "madd_chess_club",
+      "gt": [
+        449,
+        65,
+        376,
+        376
+      ],
+      "frames": 20,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 172.9,
+      "preds": {
+        "yolo26n": {
+          "box": [
+            448,
+            65,
+            379,
+            375
+          ],
+          "detail": "11/12 hits",
+          "score": 0.9373,
+          "iou": 0.9895,
+          "edge_err": 2,
+          "ms": 47.6
+        }
+      }
+    },
+    {
+      "dataset": "madd_chess_club/vHm77RtwI2o",
+      "source": "madd_chess_club",
+      "gt": [
+        409,
+        15,
+        368,
+        368
+      ],
+      "frames": 21,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 191.8,
+      "preds": {
+        "yolo26n": {
+          "box": [
+            408,
+            16,
+            371,
+            366
+          ],
+          "detail": "10/12 hits",
+          "score": 0.9456,
+          "iou": 0.9866,
+          "edge_err": 2,
+          "ms": 46.3
+        }
+      }
+    },
+    {
+      "dataset": "youtube/carlsen_vidit",
+      "source": "youtube",
+      "gt": null,
+      "frames": 16,
+      "shape": [
+        1080,
+        1920
+      ],
+      "decode_ms": 294.3,
+      "preds": {
+        "yolo26n": {
+          "box": null,
+          "detail": "no overlay found (0/12 hits)",
+          "score": 0.0423,
+          "iou": null,
+          "edge_err": null,
+          "ms": 59.3
+        }
+      }
+    },
+    {
+      "dataset": "youtube/magnus_madaminov",
+      "source": "youtube",
+      "gt": null,
+      "frames": 23,
+      "shape": [
+        1080,
+        1920
+      ],
+      "decode_ms": 395.1,
+      "preds": {
+        "yolo26n": {
+          "box": null,
+          "detail": "no overlay found (1/12 hits)",
+          "score": 0.5769,
+          "iou": null,
+          "edge_err": null,
+          "ms": 54.8
+        }
+      }
+    },
+    {
+      "dataset": "yunker/-10tKCyoHvo",
+      "source": "yunker",
+      "gt": [
+        518,
+        56,
+        268,
+        268
+      ],
+      "frames": 23,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 195.8,
+      "preds": {
+        "yolo26n": {
+          "box": [
+            518,
+            58,
+            267,
+            267
+          ],
+          "detail": "12/12 hits",
+          "score": 0.9166,
+          "iou": 0.9852,
+          "edge_err": 2,
+          "ms": 45.6
+        }
+      }
+    },
+    {
+      "dataset": "yunker/6CTEkVs6a4w",
+      "source": "yunker",
+      "gt": [
+        492,
+        68,
+        266,
+        266
+      ],
+      "frames": 23,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 207.3,
+      "preds": {
+        "yolo26n": {
+          "box": [
+            491,
+            69,
+            267,
+            266
+          ],
+          "detail": "11/12 hits",
+          "score": 0.9168,
+          "iou": 0.9888,
+          "edge_err": 1,
+          "ms": 50.0
+        }
+      }
+    },
+    {
+      "dataset": "yunker/CuiIpgVFVcI",
+      "source": "yunker",
+      "gt": [
+        459,
+        87,
+        275,
+        274
+      ],
+      "frames": 22,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 248.8,
+      "preds": {
+        "yolo26n": {
+          "box": [
+            459,
+            87,
+            275,
+            275
+          ],
+          "detail": "12/12 hits",
+          "score": 0.913,
+          "iou": 0.9964,
+          "edge_err": 1,
+          "ms": 48.4
+        }
+      }
+    },
+    {
+      "dataset": "yunker/LDL3C8_dhng",
+      "source": "yunker",
+      "gt": [
+        476,
+        0,
+        342,
+        342
+      ],
+      "frames": 23,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 171.5,
+      "preds": {
+        "yolo26n": {
+          "box": [
+            476,
+            0,
+            345,
+            343
+          ],
+          "detail": "11/12 hits",
+          "score": 0.8939,
+          "iou": 0.9884,
+          "edge_err": 3,
+          "ms": 50.4
+        }
+      }
+    },
+    {
+      "dataset": "yunker/SHtCAFWc4HM",
+      "source": "yunker",
+      "gt": [
+        542,
+        0,
+        287,
+        286
+      ],
+      "frames": 22,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 152.7,
+      "preds": {
+        "yolo26n": {
+          "box": [
+            542,
+            0,
+            288,
+            286
+          ],
+          "detail": "11/12 hits",
+          "score": 0.9425,
+          "iou": 0.9965,
+          "edge_err": 1,
+          "ms": 46.0
+        }
+      }
+    },
+    {
+      "dataset": "yunker/ZZAuV1DnF9o",
+      "source": "yunker",
+      "gt": [
+        526,
+        1,
+        288,
+        288
+      ],
+      "frames": 21,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 182.4,
+      "preds": {
+        "yolo26n": {
+          "box": [
+            524,
+            1,
+            289,
+            286
+          ],
+          "detail": "10/12 hits",
+          "score": 0.9241,
+          "iou": 0.9828,
+          "edge_err": 2,
+          "ms": 55.7
+        }
+      }
+    },
+    {
+      "dataset": "yunker/elSoCFcZPH8",
+      "source": "yunker",
+      "gt": [
+        534,
+        1,
+        301,
+        300
+      ],
+      "frames": 23,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 176.8,
+      "preds": {
+        "yolo26n": {
+          "box": [
+            532,
+            0,
+            303,
+            301
+          ],
+          "detail": "11/12 hits",
+          "score": 0.924,
+          "iou": 0.9901,
+          "edge_err": 2,
+          "ms": 47.6
+        }
+      }
+    },
+    {
+      "dataset": "yunker/lqPWbHwlYuA",
+      "source": "yunker",
+      "gt": [
+        497,
+        93,
+        266,
+        266
+      ],
+      "frames": 21,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 176.8,
+      "preds": {
+        "yolo26n": {
+          "box": [
+            497,
+            93,
+            266,
+            267
+          ],
+          "detail": "10/12 hits",
+          "score": 0.9429,
+          "iou": 0.9963,
+          "edge_err": 1,
+          "ms": 47.7
+        }
+      }
+    },
+    {
+      "dataset": "yunker/tLpffhQ6QD0",
+      "source": "yunker",
+      "gt": [
+        432,
+        46,
+        267,
+        267
+      ],
+      "frames": 22,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 224.0,
+      "preds": {
+        "yolo26n": {
+          "box": [
+            432,
+            46,
+            266,
+            267
+          ],
+          "detail": "12/12 hits",
+          "score": 0.9152,
+          "iou": 0.9963,
+          "edge_err": 1,
+          "ms": 55.4
+        }
+      }
+    },
+    {
+      "dataset": "yunker/zxpshlan164",
+      "source": "yunker",
+      "gt": [
+        527,
+        2,
+        291,
+        285
+      ],
+      "frames": 18,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 199.5,
+      "preds": {
+        "yolo26n": {
+          "box": [
+            528,
+            2,
+            287,
+            285
+          ],
+          "detail": "11/12 hits",
+          "score": 0.9026,
+          "iou": 0.9863,
+          "edge_err": 3,
+          "ms": 50.1
+        }
+      }
+    },
+    {
+      "dataset": "yunker/083bN5KmVrc",
+      "source": "yunker",
+      "gt": null,
+      "frames": 21,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 166.9,
+      "preds": {
+        "yolo26n": {
+          "box": null,
+          "detail": "no overlay found (0/12 hits)",
+          "score": 0.0632,
+          "iou": null,
+          "edge_err": null,
+          "ms": 47.3
+        }
+      }
+    },
+    {
+      "dataset": "yunker/9YsapKytFoI",
+      "source": "yunker",
+      "gt": null,
+      "frames": 23,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 243.3,
+      "preds": {
+        "yolo26n": {
+          "box": null,
+          "detail": "no overlay found (0/12 hits)",
+          "score": 0.0808,
+          "iou": null,
+          "edge_err": null,
+          "ms": 45.0
+        }
+      }
+    },
+    {
+      "dataset": "yunker/PFKOZBc7EmQ",
+      "source": "yunker",
+      "gt": null,
+      "frames": 24,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 255.8,
+      "preds": {
+        "yolo26n": {
+          "box": null,
+          "detail": "no overlay found (0/12 hits)",
+          "score": 0.0242,
+          "iou": null,
+          "edge_err": null,
+          "ms": 49.8
+        }
+      }
+    },
+    {
+      "dataset": "yunker/f7_bGKaKbP4",
+      "source": "yunker",
+      "gt": null,
+      "frames": 23,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 186.1,
+      "preds": {
+        "yolo26n": {
+          "box": null,
+          "detail": "no overlay found (0/12 hits)",
+          "score": 0.0035,
+          "iou": null,
+          "edge_err": null,
+          "ms": 47.2
+        }
+      }
+    },
+    {
+      "dataset": "yunker/ziITxjx3ifc",
+      "source": "yunker",
+      "gt": null,
+      "frames": 20,
+      "shape": [
+        720,
+        1280
+      ],
+      "decode_ms": 167.3,
+      "preds": {
+        "yolo26n": {
+          "box": null,
+          "detail": "no overlay found (0/12 hits)",
+          "score": 0.0477,
+          "iou": null,
+          "edge_err": null,
+          "ms": 45.3
+        }
+      }
+    }
+  ]
+}

@@ -44,7 +44,7 @@ import av
 import cv2
 import numpy as np
 
-REPO = "PBatch23888/yunker-chess"
+REPO = "PBatch23888/chesscam-yunker"
 JPEG_QUALITY = 95
 SPLITS = ("train", "validation", "test")
 # Bits (of 64) a crop's hash may differ from the dataset's by, from JPEG and decoding noise; the median over a video
