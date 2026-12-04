@@ -1,18 +1,14 @@
-// Replays saved model outputs through ChessCam's move tracking, @chesscam/recorder's BeamTracker (pinned in
-// package.json), and scores each game against its true moves. Called by run.py, which owns the settings.
+// Replays saved model outputs through ChessCam's move tracking (@chesscam/recorder 0.4.2):
+//   - mode "record": BeamTracker via replay(), scored by edit distance and correct prefix.
+//   - mode "play":   PlayTracker via replayPlay() for both white and black, scored by wrong/unsent moves and delay.
 //
-// Reads JSON on stdin: { games: [{ dir, probs }], fps, leadIn, settings: [{ temperature, evidenceWeight, ... }] }
-// and writes, for each setting, each game's score: plies, correctPrefix, editDistance, afterEnd.
-//
-// Scoring is ChessCam's dev/replay.mjs and src/dev/replay.ts: replay starts LEAD_IN s before the first true move and
-// stops once the true last move is shown; editDistance is the fewest moves to add, remove or change to turn the
-// tracker's game into the true one, with moves after the true last move free.
+// Reads JSON on stdin:
+//   { mode: "record" | "play", games: [{ channel, name, dir, probs }], fps, leadIn, settings: [...] }
+// Writes JSON array on stdout (one entry per setting).
 import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
-import { makeSan, parseUci, Position, replay } from "@chesscam/recorder";
-// Not exported from the package, so imported from its files; package.json pins the version
-import { BeamTracker } from "./node_modules/@chesscam/recorder/dist/vision/beamTracker.js";
+import { BeamTracker, makeSan, parseUci, PlayTracker, Position, replay, replayPlay } from "@chesscam/recorder";
 
 const toSans = (ucis) => {
   const pos = Position.default();
@@ -25,7 +21,7 @@ const toSans = (ucis) => {
   });
 };
 
-const score = (predicted, truth, truthTimes) => {
+const scoreRecord = (predicted, truth, truthTimes) => {
   const end = truthTimes[truthTimes.length - 1];
   let firstAfterEnd = predicted.length;
   while (firstAfterEnd > 0 && predicted[firstAfterEnd - 1].time > end) firstAfterEnd -= 1;
@@ -47,21 +43,89 @@ const score = (predicted, truth, truthTimes) => {
   return { plies: truth.length, correctPrefix, editDistance, afterEnd: predicted.length - firstAfterEnd };
 };
 
-const job = JSON.parse(fs.readFileSync(0, "utf8"));
-const games = job.games.map(({ dir, probs }) => {
-  const meta = JSON.parse(fs.readFileSync(path.join(dir, `${probs}.json`), "utf8"));
-  if (meta.fps !== job.fps) throw new Error(`${dir}: saved at ${meta.fps} fps, not ${job.fps}`);
-  const buffer = zlib.gunzipSync(fs.readFileSync(path.join(dir, `${probs}.f32.gz`)));
-  const [game] = JSON.parse(fs.readFileSync(path.join(dir, "overlay_moves.json"), "utf8"));
+const scorePlay = (playResult, color, truth, truthTimes, minGap, skipPlies = new Set()) => {
+  const isUsers = (ply) => ((ply % 2 === 0) ? "white" : "black") === color;
+  const isScorable = (ply) =>
+    isUsers(ply) && !skipPlies.has(ply) && (ply === truth.length - 1 || (truthTimes[ply + 1] - truthTimes[ply]) >= minGap);
+
+  const scorablePlies = new Set();
+  for (let p = 0; p < truth.length; p++) {
+    if (isScorable(p)) scorablePlies.add(p);
+  }
+  let wrongMoves = 0;
+  let rightScorable = 0;
+  const delays = [];
+  for (const send of playResult.sends) {
+    if (skipPlies.has(send.ply)) continue;
+    if (send.accepted && send.san === truth[send.ply]) {
+      if (scorablePlies.has(send.ply)) {
+        rightScorable += 1;
+        delays.push(Math.round((send.time - truthTimes[send.ply]) * 1000) / 1000);
+      }
+    } else if (send.ply < truth.length) {
+      // A move sent after the game's last ply is not counted: players often keep moving pieces once it is over.
+      wrongMoves += 1;
+    }
+  }
+  const unsentMoves = scorablePlies.size - rightScorable;
   return {
-    name: path.basename(dir), model: meta.model, game,
-    probs: new Float32Array(buffer.buffer, buffer.byteOffset, buffer.byteLength / 4), truth: toSans(game.moves)
+    color,
+    userPlies: scorablePlies.size,
+    rightMoves: rightScorable,
+    wrongMoves,
+    unsentMoves,
+    perfect: wrongMoves === 0 && unsentMoves === 0,
+    delays,
   };
-});
-const results = job.settings.map((setting) => games.map(({ name, model, game, probs, truth }) => {
+};
+
+const job = JSON.parse(fs.readFileSync(0, "utf8"));
+const mode = job.mode ?? "record";
+const playMinGap = job.playMinGap ?? 5;
+
+const results = job.settings.map(() => []);
+
+// Stream one game at a time so each worker holds only ~10 MB of decompressed probs in memory
+// and decompresses each .f32.gz once across all sweep settings.
+for (const { channel, name, dir, probs: probsStem, skipPlies: skipList } of job.games) {
+  const skipPlies = new Set(skipList ?? []);
+  const meta = JSON.parse(fs.readFileSync(path.join(dir, `${probsStem}.json`), "utf8"));
+  if (meta.fps !== job.fps) throw new Error(`${dir}: saved at ${meta.fps} fps, not ${job.fps}`);
+  const buffer = zlib.gunzipSync(fs.readFileSync(path.join(dir, `${probsStem}.f32.gz`)));
+  const [game] = JSON.parse(fs.readFileSync(path.join(dir, "overlay_moves.json"), "utf8"));
+  const ch = channel ?? "yunker";
+  const gameName = name ?? path.basename(dir);
+  const model = meta.model;
+  const rawProbs = new Float32Array(buffer.buffer, buffer.byteOffset, buffer.byteLength / 4);
+  const truth = toSans(game.moves);
   const start = Math.max(0, game.times[0] - job.leadIn);
-  const until = (shown) => shown.length >= truth.length && shown[truth.length - 1].san === truth[truth.length - 1];
-  const moves = replay(probs, job.fps, start, new BeamTracker(setting), until);
-  return { game: name, model, ...score(moves, truth, game.times) };
-}));
+
+  if (mode === "record") {
+    const until = (shown) => shown.length >= truth.length && shown[truth.length - 1].san === truth[truth.length - 1];
+    for (let sIdx = 0; sIdx < job.settings.length; sIdx += 1) {
+      const setting = job.settings[sIdx];
+      const tracker = Object.keys(setting).length > 0 ? new BeamTracker(setting) : new BeamTracker();
+      const moves = replay(rawProbs, job.fps, start, tracker, until);
+      results[sIdx].push({ channel: ch, game: gameName, model, ...scoreRecord(moves, truth, game.times) });
+    }
+  } else if (mode === "play") {
+    for (let sIdx = 0; sIdx < job.settings.length; sIdx += 1) {
+      const setting = job.settings[sIdx];
+      for (const color of ["white", "black"]) {
+        const tracker = Object.keys(setting).length > 0 ? new PlayTracker({ ...setting, color }) : new PlayTracker({ color });
+        const playResult = replayPlay(rawProbs, job.fps, {
+          color,
+          truth,
+          truthTimes: game.times,
+          start,
+          tracker,
+        });
+        results[sIdx].push({ channel: ch, game: gameName, model, ...scorePlay(playResult, color, truth, game.times, playMinGap, skipPlies) });
+      }
+    }
+  } else {
+    throw new Error(`Unknown replay mode: ${mode}`);
+  }
+}
+
 process.stdout.write(JSON.stringify(results));

@@ -1,15 +1,19 @@
 """Reads a game's moves from the 2D board some videos draw over the camera view, for use as ground truth.
 
-Each video needs `overlay_roi` ([x, y, width, height] of the 2D board, white at the bottom) in video_config.yaml,
-which camera_chess.videos.roi_labeller draws. Each frame's squares are read by ChessVision-3LC's square classifier (see
-camera_chess.videos.chessvision_3lc). The game is followed by accepting the legal move (or pair of moves) that best explains
-the overlay, by the summed log-probability of every square, for several frames in a row. Scoring with probabilities,
-not hard labels, stops one confidently misread piece from picking the wrong move.
+Each video needs `overlay_roi` ([x, y, width, height] of the 2D board, white or black at the bottom) in
+video_config.yaml, which camera_chess.videos.find_overlay or roi_labeller writes. Each frame's board is read by
+ChessQ Lite V6 Nano on TensorRT (`NanoClassifier`), with automatic fallback to ChessQ Lite V6 (`LiteClassifier`).
+The game is followed by accepting the legal move (or pair of moves) that best explains the overlay, by the summed
+log-probability of every square, for several frames in a row. Scoring with probabilities, not hard labels, stops one
+confidently misread piece from picking the wrong move.
 
 Only frames that a reachable position explains are used: the current one, one or two legal moves on, or the start
 position. Anything else, such as the camera view or the wall once the overlay is taken away, is ignored.
 
-Usage: python -m camera_chess.videos.overlay_moves -d yunker/Br8Y3kCJRCs [-d ...]
+Usage: python -m camera_chess.videos.overlay_moves -d yunker/Br8Y3kCJRCs [-d ...] [--classifier nano|lite]
+By default uses ChessQ Lite V6 Nano (`nano`, 384px on TensorRT), and automatically falls back to ChessQ Lite V6
+(`lite`, 644px) on any video where `nano` finds no games or ends with >1 mismatched squares (disable with
+--no-fallback). [--jobs 4]
 Writes gt.pgn and overlay_moves.json (with each move's time) to the dataset. A new game starts whenever the start
 position comes back, and a video of several games is cut into a dataset per game, `<dataset>_game_N` (see write).
 
@@ -22,8 +26,10 @@ Rerunning this keeps such comments on moves that are read the same again.
 
 import argparse
 import copy
+import gc
 import itertools
 import json
+import multiprocessing
 import queue
 import re
 import subprocess
@@ -36,10 +42,18 @@ from loguru import logger
 
 from camera_chess.config import get_config
 from camera_chess.videos import ffmpeg
-from camera_chess.videos.chessvision_3lc import BATCH, SQUARE, SYMBOLS, UNKNOWN, SquareClassifier
 from camera_chess.videos.config import load_all, load_config, save_all, video_path
 
-SIZE = 8 * SQUARE
+# Output classes, with '.' for an empty square, in python-chess's piece order
+SYMBOLS = ".PNBRQKpnbrqk"
+# The label of a square read with less confidence than MIN_CONFIDENCE, e.g. under an arrow
+UNKNOWN = -1
+MIN_CONFIDENCE = 0.5
+# Lowest probability a square's reading can give, so one misread square costs at most -log(this) when scoring
+MIN_PROBABILITY = 1e-4
+# Frames grouped per classify_batch call
+BATCH = 32
+SIZE = 384
 # Frames read per second of video
 FPS = 5
 # Frames in a row a position must be seen for before it is accepted
@@ -61,16 +75,16 @@ LEAD_IN = 3.0
 READ_AHEAD = 32
 
 
-def read_frames(path, roi):
-    """Yields (time, SIZE x SIZE x 3 crop of the overlay) at FPS, read on a thread, so ffmpeg keeps decoding while the
-    classifier runs instead of waiting on a full pipe (a frame is far bigger than the pipe's buffer)"""
+def read_frames(path, roi, size=SIZE):
+    """Yields (time, size x size x 3 crop of the overlay) at FPS, read on a thread, so ffmpeg keeps decoding while the
+    classifier runs instead of waiting on a full pipe (a frame is far bigger than the pipe's buffer)."""
     frames = queue.Queue(maxsize=READ_AHEAD)
     errors = []
 
     def read():
         try:
-            for item in ffmpeg.read_frames(path, roi, SIZE, FPS):
-                frames.put(item)
+            for t, frame in ffmpeg.read_frames(path, roi, size, FPS):
+                frames.put((t, frame))
         except Exception as error:  # noqa: BLE001 - re-raised below, on the caller's thread
             errors.append(error)
         finally:
@@ -85,7 +99,9 @@ def read_frames(path, roi):
 
 def classified(path, roi, classifier):
     """Yields (time, each square's label, log-probabilities) for each frame, classified BATCH frames at a time"""
-    for batch in itertools.batched(read_frames(path, roi), BATCH):
+    size = getattr(classifier, "size", SIZE)
+    stream = read_frames(path, roi) if size == SIZE else read_frames(path, roi, size=size)
+    for batch in itertools.batched(stream, BATCH):
         times, frames = zip(*batch)
         labels, log_probs = classifier.classify_batch(np.stack(frames))
         yield from zip(times, labels, log_probs)
@@ -112,20 +128,41 @@ def mismatches(observed, expected):
     return ((observed != expected) & (observed != UNKNOWN)).sum(axis=-1)
 
 
+def after_replies(board, before, replies):
+    """The placement after each reply, as a (len(replies), 64) array, from the placement `before` them: each reply moves
+    a piece (promoting it), and a castle its rook or an en passant capture removes the pawn taken. Much quicker than
+    pushing every reply and reading its board."""
+    rows = np.arange(len(replies))
+    after = np.tile(before, (len(replies), 1))
+    origins = np.array([m.from_square for m in replies], dtype=int)
+    pieces = before[origins]
+    for i, move in enumerate(replies):
+        if move.promotion:
+            pieces[i] = SYMBOLS.index(chess.Piece(move.promotion, board.turn).symbol())
+        if board.is_castling(move):
+            rank = chess.square_rank(move.from_square)
+            files = (7, 5) if chess.square_file(move.to_square) > chess.square_file(move.from_square) else (0, 3)
+            rook_from, rook_to = (chess.square(f, rank) for f in files)
+            after[i, rook_to], after[i, rook_from] = before[rook_from], 0
+        elif board.is_en_passant(move):
+            after[i, chess.square(chess.square_file(move.to_square), chess.square_rank(move.from_square))] = 0
+    after[rows, [m.to_square for m in replies]] = pieces
+    after[rows, origins] = 0
+    return after
+
+
 def candidates(board):
-    """Move lists one or two moves on, and their placements as an (N, 64) array"""
+    """Move lists one or two moves on, and their placements as an (N, 64) array. Only the first moves are pushed, and
+    the replies' placements patched from theirs (see after_replies), as pushing and reading ~1000 boards is slow."""
     moves, placements = [], []
     for move1 in board.legal_moves:
         board.push(move1)
-        moves.append([move1])
-        placements.append(placement(board))
-        for move2 in board.legal_moves:
-            board.push(move2)
-            moves.append([move1, move2])
-            placements.append(placement(board))
-            board.pop()
+        before = placement(board)
+        replies = list(board.legal_moves)
+        moves += [[move1], *([move1, move2] for move2 in replies)]
+        placements += [before[None], after_replies(board, before, replies)] if replies else [before[None]]
         board.pop()
-    return moves, np.array(placements, dtype=int).reshape(-1, 64)
+    return moves, np.concatenate(placements).astype(int) if placements else np.zeros((0, 64), dtype=int)
 
 
 def track(path, roi, classifier):
@@ -136,29 +173,36 @@ def track(path, roi, classifier):
     start = placement(chess.Board())
     games: list[dict] = []
     board = None
+    flipped = False
     moves, placements, costs = [], np.zeros((0, 64), dtype=int), np.zeros(0)
     last = None
     # The candidate seen on the last frames, and for how many frames in a row
     pending, count = None, 0
 
     def finish():
-        if games:
+        if games and last is not None:
             games[-1]["end_mismatches"] = int(mismatches(last, placement(board)))
 
     for t, observed, log_probs in classified(path, roi, classifier):
         if (observed != UNKNOWN).sum() < MIN_KNOWN:
             continue
-        if mismatches(observed, start) <= START_MISMATCHES and (board is None or len(board.move_stack) > 1):
-            finish()
-            logger.info(f"Game {len(games) + 1} starts at {t:.1f}s")
-            games.append({"start": round(t, 1), "moves": []})
-            board = chess.Board()
-            moves, placements = candidates(board)
-            costs = MOVE_COST * np.array([len(m) for m in moves])
-            pending, count = None, 0
-            continue
+        if board is None or len(board.move_stack) > 1:
+            is_normal = mismatches(observed, start) <= START_MISMATCHES
+            is_flipped = not is_normal and mismatches(observed[::-1], start) <= START_MISMATCHES
+            if is_normal or is_flipped:
+                finish()
+                flipped = is_flipped
+                logger.info(f"Game {len(games) + 1} starts at {t:.1f}s{' (flipped)' if flipped else ''}")
+                games.append({"start": round(t, 1), "moves": []})
+                board = chess.Board()
+                moves, placements = candidates(board)
+                costs = MOVE_COST * np.array([len(m) for m in moves])
+                pending, count = None, 0
+                continue
         if board is None:
             continue
+        if flipped:
+            observed, log_probs = observed[::-1], log_probs[::-1]
         # Only frames a reachable position explains count, so others don't end a move's run of frames or the game
         off = mismatches(observed, placements)
         if mismatches(observed, placement(board)) > MAX_MISMATCHES and not (off <= MAX_MISMATCHES).any():
@@ -193,6 +237,14 @@ def keyframes(path):
     cmd = ["ffprobe", "-v", "error", "-select_streams", "v:0", "-of", "json", "-show_entries", "packet=pts_time,flags"]
     packets = json.loads(subprocess.run([*cmd, path], check=True, capture_output=True, text=True).stdout)["packets"]
     return sorted(float(p["pts_time"]) for p in packets if "K" in p.get("flags", ""))
+
+
+def frame_at(path, t):
+    """0-based display-order frame index nearest to `t` seconds in `path`, for recording where a cut clip starts."""
+    cmd = ["ffprobe", "-v", "error", "-select_streams", "v:0", "-of", "json", "-show_entries", "packet=pts_time"]
+    packets = json.loads(subprocess.run([*cmd, path], check=True, capture_output=True, text=True).stdout)["packets"]
+    pts = sorted(float(p["pts_time"]) for p in packets if "pts_time" in p)
+    return int(np.argmin(np.abs(np.array(pts) - t))) if pts else 0
 
 
 def cut_video(path, out_path, start, end, earliest=0.0, latest=None):
@@ -254,18 +306,16 @@ def write_game(dataset, game):
             node.comment = comments[i][1]
     pgn.headers["Result"] = node.board().result()
     (d / "gt.pgn").write_text(str(pgn) + "\n")
-    (d / "overlay_moves.json").write_text(
-        json.dumps(
-            [
-                {
-                    "times": [t for t, _ in game["moves"]],
-                    "moves": [m for _, m in game["moves"]],
-                    "end_mismatches": game["end_mismatches"],
-                }
-            ],
-            indent=1,
-        )
-    )
+    entry = {
+        "times": [t for t, _ in game["moves"]],
+        "moves": [m for _, m in game["moves"]],
+        "end_mismatches": game["end_mismatches"],
+    }
+    if "cut_start_frame" in game:
+        entry["cut_start_frame"] = int(game["cut_start_frame"])
+    if "cut_start" in game:
+        entry["cut_start"] = round(float(game["cut_start"]), 6)
+    (d / "overlay_moves.json").write_text(json.dumps([entry], indent=1))
 
 
 def write(dataset, games):
@@ -291,37 +341,235 @@ def write(dataset, games):
         start = cut_video(
             video_path(dataset), part_dir / "video.mp4", cuts[n - 1], end, earliest, game["moves"][0][0] - 1
         )
-        logger.info(f"Cut {start:.2f}s to {end if end is not None else 'the end'}s of {dataset} into {part}")
+        cut_frame = frame_at(video_path(dataset), start)
+        logger.info(
+            f"Cut {start:.2f}s (frame {cut_frame}) to {end if end is not None else 'the end'}s of {dataset} into {part}"
+        )
         moves = [(round(t - start, 1), uci) for t, uci in game["moves"]]
-        write_game(part, {**game, "moves": moves})
+        write_game(part, {**game, "moves": moves, "cut_start": start, "cut_start_frame": cut_frame})
         # A deep copy, as safe_dump writes lists shared between entries as aliases
         parts[part] = copy.deepcopy(config)
     # Read again, as video_config.yaml may have changed while the video was cut (e.g. boxes saved by roi_labeller)
     save_all(load_all() | parts)
 
 
-def main(datasets):
-    for dataset in datasets:
-        config = load_config(dataset)
-        path = video_path(dataset)
-        classifier = SquareClassifier()
-        games = track(path, config["overlay_roi"], classifier)
-        write(dataset, games)
-        for i, game in enumerate(games):
-            board = chess.Board()
-            sans = []
-            for _, uci in game["moves"]:
-                move = chess.Move.from_uci(uci)
-                sans.append(board.san(move))
-                board.push(move)
-            logger.info(
-                f"{dataset} game {i + 1}: {len(sans)} plies, last at {game['moves'][-1][0]}s, "
-                f"{game['end_mismatches']} squares off the overlay at the end: {' '.join(sans)}"
+class ChessQClassifier:
+    """Whole-board ChessQueries model on TensorRT.
+    Reads 2D boards across all themes and skips static frames via _changed()."""
+
+    NAME: str = ""
+
+    def __init__(self, name: str | None = None):
+        from camera_chess.videos.chesscam_model import BATCH as MODEL_BATCH
+        from camera_chess.videos.chesscam_model import ChessCamModel
+
+        model_name = name or self.NAME
+        models = get_config().MODELS_ROOT
+        self.model = ChessCamModel(models / f"{model_name}.onnx", models / f"{model_name}.engine")
+        self.batch = MODEL_BATCH
+        self.size = self.model.size
+        # Last classified board crop and its (label, log_probs), to reuse while the 2D overlay stands still
+        self._prev_board: np.ndarray | None = None
+        self._prev_result: tuple[np.ndarray, np.ndarray] | None = None
+
+    @staticmethod
+    def _changed(a: np.ndarray, b: np.ndarray) -> bool:
+        """True if two 2D board crops differ by more than H.264 static-frame jitter (a move changes >=1 square)."""
+        diff = np.abs(a.astype(np.int16) - b.astype(np.int16))
+        return bool(diff.mean() > 1.0 or (diff.max(-1) > 20).mean() > 0.002)
+
+    def classify_batch(self, boards):
+        """Returns (labels (N, 64), log_probs (N, 64, 13)) in python-chess square order (a1..h8) from (N, H, W, 3) RGB
+        boards of any N. Only runs the model on frames where the 2D board actually changed from the last classified frame."""
+        import cv2
+
+        run_indices: list[int] = []
+        # Map each slot i to either -1 (use self._prev_result) or index into run_indices
+        source: list[int] = []
+        ref = self._prev_board
+        for i, board in enumerate(boards):
+            if ref is None or self._changed(board, ref):
+                source.append(len(run_indices))
+                run_indices.append(i)
+                ref = board
+            else:
+                source.append(len(run_indices) - 1)
+
+        if run_indices:
+            changed = boards[run_indices]
+            rgba = np.stack(
+                [
+                    cv2.cvtColor(
+                        b
+                        if b.shape[0] == self.size and b.shape[1] == self.size
+                        else cv2.resize(b, (self.size, self.size)),
+                        cv2.COLOR_RGB2RGBA,
+                    )
+                    for b in changed
+                ]
             )
+            probs = np.concatenate(
+                [self.model.probabilities(c) for c in np.array_split(rgba, -(-len(rgba) // self.batch))]
+            )
+            # The model's squares are a8..h1 and its classes SYMBOLS' order; the tracker's squares are a1..h8
+            probs = probs.reshape(-1, 8, 8, len(SYMBOLS))[:, ::-1].reshape(-1, 64, len(SYMBOLS))
+            run_labels = np.where(probs.max(-1) >= MIN_CONFIDENCE, probs.argmax(-1), UNKNOWN)
+            run_log_probs = np.log(np.maximum(probs, MIN_PROBABILITY))
+            self._prev_board = boards[run_indices[-1]]
+            prev_label, prev_log_probs = (
+                self._prev_result if self._prev_result is not None else (run_labels[0], run_log_probs[0])
+            )
+            self._prev_result = (run_labels[-1], run_log_probs[-1])
+        else:
+            assert self._prev_result is not None
+            prev_label, prev_log_probs = self._prev_result
+            return (
+                np.repeat(prev_label[None], len(source), axis=0),
+                np.repeat(prev_log_probs[None], len(source), axis=0),
+            )
+
+        labels = np.stack([prev_label if s < 0 else run_labels[s] for s in source])
+        log_probs = np.stack([prev_log_probs if s < 0 else run_log_probs[s] for s in source])
+        return labels, log_probs
+
+
+class NanoClassifier(ChessQClassifier):
+    """ChessQ Lite V6 Nano (MobileNetV4-Conv-M, 384px) on TensorRT: fast default for 2D overlays."""
+
+    NAME = "chessq-nano-v6-384"
+
+
+class LiteClassifier(ChessQClassifier):
+    """ChessQ Lite V6 (ViT-S, 644px) on TensorRT: slower, higher-capacity fallback."""
+
+    NAME = "chessq-lite-v6-644"
+
+
+CLASSIFIERS = ("nano", "lite")
+# Acceptable end_mismatches before falling back from nano to lite
+FALLBACK_MISMATCHES = 1
+
+
+# The worker process's classifier, built once by start_worker
+worker_classifier = None
+
+
+def start_worker(classifier="nano"):
+    global worker_classifier
+    # Looked up here, not stored with the names, so a test can swap a class
+    worker_classifier = {"nano": NanoClassifier, "lite": LiteClassifier}[classifier]()
+
+
+def track_dataset(dataset):
+    """The dataset's games, read with this process's classifier"""
+    path, roi = video_path(dataset), load_config(dataset)["overlay_roi"]
+    return dataset, track(path, roi, worker_classifier)
+
+
+def tracked(datasets, jobs, classifier="nano"):
+    """(dataset, games) for each dataset as it finishes, `jobs` videos at a time. Each worker process builds its own
+    classifier, which takes a few seconds; four at once read about twice as fast as one, as each mostly waits on
+    ffmpeg decoding."""
+    jobs = min(jobs, len(datasets))
+    if jobs <= 1:
+        start_worker(classifier)
+        yield from map(track_dataset, datasets)
+        return
+    # Spawned, not forked, as CUDA can't be used in a forked child
+    with multiprocessing.get_context("spawn").Pool(jobs, initializer=start_worker, initargs=(classifier,)) as pool:
+        yield from pool.imap_unordered(track_dataset, datasets)
+
+
+def _needs_fallback(games: list[dict]) -> bool:
+    return not games or any(g.get("end_mismatches", 0) > FALLBACK_MISMATCHES for g in games)
+
+
+def _is_better(candidate: list[dict], baseline: list[dict]) -> bool:
+    if not candidate:
+        return False
+    if not baseline:
+        return True
+    return (
+        sum(g.get("end_mismatches", 0) for g in candidate),
+        -sum(len(g["moves"]) for g in candidate),
+    ) < (
+        sum(g.get("end_mismatches", 0) for g in baseline),
+        -sum(len(g["moves"]) for g in baseline),
+    )
+
+
+def _log_games(dataset: str, games: list[dict]) -> None:
+    for i, game in enumerate(games):
+        board = chess.Board()
+        sans = []
+        for _, uci in game["moves"]:
+            move = chess.Move.from_uci(uci)
+            sans.append(board.san(move))
+            board.push(move)
+        logger.info(
+            f"{dataset} game {i + 1}: {len(sans)} plies, last at {game['moves'][-1][0]}s, "
+            f"{game['end_mismatches']} squares off the overlay at the end: {' '.join(sans)}"
+        )
+
+
+def _release_worker() -> None:
+    global worker_classifier
+    if worker_classifier is not None:
+        worker_classifier = None
+        gc.collect()
+        try:
+            import torch
+
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
+        except ImportError:
+            pass
+
+
+def main(datasets, jobs=4, classifier="nano", fallback=True):
+    if classifier == "lite" and jobs > 1:
+        # Its TensorRT context takes about 2.9 GB, so a second one doesn't fit beside it on a 6 GB GPU
+        logger.info("Reading one video at a time, as ChessQ Lite takes most of the GPU's memory")
+        jobs = 1
+    retry: dict[str, list[dict]] = {}
+    # Written here, one at a time, as cutting a video of several games saves the shared video_config.yaml
+    for dataset, games in tracked(datasets, jobs, classifier):
+        if classifier == "nano" and fallback and _needs_fallback(games):
+            logger.warning(f"{dataset}: nano incomplete ({len(games)} games); queuing fallback to lite")
+            retry[dataset] = games
+            continue
+        write(dataset, games)
+        _log_games(dataset, games)
+
+    if retry:
+        # Free nano's GPU context before loading LiteClassifier (~2.9 GB VRAM)
+        _release_worker()
+        logger.info(f"Retrying {len(retry)} video(s) with ChessQ Lite fallback: {sorted(retry)}")
+        for dataset, lite_games in tracked(list(retry), jobs=1, classifier="lite"):
+            chosen = lite_games if _is_better(lite_games, retry[dataset]) else retry[dataset]
+            if chosen is lite_games:
+                logger.info(f"{dataset}: using lite fallback result")
+            else:
+                logger.warning(f"{dataset}: lite fallback did not improve on nano; keeping nano result")
+            if chosen:
+                write(dataset, chosen)
+                _log_games(dataset, chosen)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--dataset", "-d", action="append", required=True)
+    parser.add_argument("--jobs", "-j", type=int, default=4, help="videos read at once, each by its own process")
+    parser.add_argument(
+        "--classifier",
+        choices=CLASSIFIERS,
+        default="nano",
+        help="nano (default, ChessQ Lite V6 Nano with lite fallback) or lite (ChessQ Lite V6)",
+    )
+    parser.add_argument(
+        "--no-fallback",
+        action="store_true",
+        help="do not automatically fall back from nano to lite when a video has 0 games or >1 end_mismatches",
+    )
     args = parser.parse_args()
-    main(args.dataset)
+    main(args.dataset, args.jobs, args.classifier, fallback=not args.no_fallback)

@@ -55,11 +55,25 @@ def test_load_safetensors_reconstructs_and_strictly_loads(tmp_path, monkeypatch)
         "freeze_encoder": False,
         "decoder_layers": 2,
         "nheads": 4,
+        "decoder_ff_mult": 4,
+        "fpn_fuse": False,
         "aux_heads": False,
         "drop_path_rate": 0.1,
         "head_type": "query",
     }
     assert not model.training
+
+
+def test_load_safetensors_reads_fpn_and_ff_mult(tmp_path, monkeypatch):
+    path = tmp_path / "model.safetensors"
+    save_file({"weight": torch.zeros(2, 3)}, path, metadata=_metadata(decoder_ff_mult="2", fpn_fuse="true"))
+    monkeypatch.setattr(checkpoint, "ChessQueriesModel", _TinyModel)
+
+    checkpoint.load_safetensors_model(path)
+
+    assert _TinyModel.last_kwargs is not None
+    assert _TinyModel.last_kwargs["decoder_ff_mult"] == 2
+    assert _TinyModel.last_kwargs["fpn_fuse"] is True
 
 
 def test_load_safetensors_rejects_missing_configuration(tmp_path):

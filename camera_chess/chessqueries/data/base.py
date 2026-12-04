@@ -30,6 +30,13 @@ class DatasetName(str, Enum):
     DIGITIZER = "digitizer"
     FENIT = "fenit"
     SAMRYAN = "samryan"
+    CHESSFLOW = "chessflow"
+    MADD_CHESS_CLUB = "madd_chess_club"
+    CHARLOTTE_CHESS = "charlotte_chess"
+    CHESSBASE_INDIA = "chessbase_india"
+    ANNA_CRAMLING = "anna_cramling"
+    CHESSQ_TEST = "chessq_test"
+    CHESSQ_TEST_WHOLE = "chessq_test_whole"
 
 
 @dataclass
@@ -214,8 +221,12 @@ class ChessDataset(ABC):
 
 
 def get_dataset(name: DatasetName) -> ChessDataset:
-    """Each loader lives in the module named after its dataset and registers itself when that is
-    imported, so only the loaders in use (and their dependencies, e.g. cv2 or python-chess) load"""
+    """Each loader lives in the module named after its dataset (or ``video_crops`` for YouTube
+    video-crop sources) and registers itself when that is imported, so only the loaders in use
+    (and their dependencies, e.g. cv2 or python-chess) load."""
     if name not in DATASET_REGISTRY:
-        importlib.import_module(f"{__package__}.{name.value}")
+        from camera_chess.videos.sources import VIDEO_SOURCES
+
+        module = "video_crops" if name.value in VIDEO_SOURCES else name.value
+        importlib.import_module(f"{__package__}.{module}")
     return DATASET_REGISTRY[name]()

@@ -1,0 +1,208 @@
+---
+license: mit
+base_model:
+  - timm/mobilenetv4_conv_medium.e250_r384_in12k_ft_in1k
+tags:
+  - chess
+  - computer-vision
+  - image-to-fen
+  - litert
+  - safetensors
+  - mobilenetv4
+---
+
+# ChessCam MobileNetV4
+
+Reads chess positions from camera footage in the browser, for [ChessCam](https://www.chesscam.net). For each of the 64
+squares it predicts the piece and where the square is in the image, so ChessCam can find and crop the board by itself.
+
+- **Architecture:** MobileNetV4 Conv-M encoder and a custom 4-layer transformer decoder with 64 learned square
+  queries, a design that follows [ChessQueries](https://github.com/JSeytre/chessqueries)
+  ([paper](https://arxiv.org/abs/2608.30762))
+- **Input:** 320 × 320 (2.3 GMAC a frame)
+- **Speed:** about 100 ms a frame on a Pixel 7a's CPU with LiteRT.js
+- **Teacher:** distilled from [ChessQ Lite V6](https://huggingface.co/joelseytre/chessq-lite)
+
+## Files
+
+| File | Format | Size |
+| :--- | :--- | ---: |
+| `chesscam-mobilenetv4-320-v3-fp16.tflite` | LiteRT, FP16 weights, for [LiteRT.js](https://ai.google.dev/edge/litert/web) on the CPU (WebAssembly) | 24.0 MB |
+| `chesscam-mobilenetv4-320-v3-fp32.safetensors` | PyTorch, FP32 weights, with the model's settings in the metadata | 47.5 MB |
+
+## Usage
+
+**Input:** uint8 `(1, 320, 320, 4)` RGBA pixels.
+
+**Outputs** (their order depends on the runtime, so tell them apart by shape; squares in FEN order, a8, b8, …, h1):
+
+| Shape | Contents |
+| :--- | :--- |
+| `(1, 64, 13)` | Piece probabilities for each square; classes `. P N B R Q K p n b r q k` (`.` is empty) |
+| `(1, 64, 3)` | Each square's centre `(x, y)` in [0, 1] (outside it for squares cut off by the crop) and its uncertainty, as a standard deviation |
+| `(1, 64, 2)` | Where each square's query attends; pulled towards the board centre, so use it only for orientation (which way rank 8 lies) |
+
+<details>
+<summary>Architecture and how ChessCam finds the board</summary>
+
+The encoder is timm's `mobilenetv4_conv_medium` (`features_only`). Its stride-16 and stride-32 feature maps are
+each projected to 256 channels, given 2D sine position codes and a per-level embedding, and passed to a post-norm
+transformer decoder (4 layers, 8 heads, width 256) whose 64 learned square queries attend to them. A position head
+(Linear 256 → 256, GELU, Linear 256 → 3) on each decoded square gives its centre and uncertainty.
+
+ChessCam fits a homography to the square centres (robust to squares hidden by hands) and crops to it. The board
+counts as found when at least 40 of the 64 squares agree with the fit and the median uncertainty is at most 0.6 of
+a square; a board too small to find that surely is looked for again in a crop around a rougher fit.
+
+</details>
+
+## Benchmarks
+
+<!-- BEGIN:EVAL_TABLES -->
+### Image-Level Evaluation
+
+Format: **Exact Board % / Per-Square %** on each held-out test split (`-` indicates the model trained on that split or was not evaluated on it).
+
+| Model | Input | Test | Video Test |
+| :--- | ---: | ---: | ---: |
+| ChessCam MobileNetV4 v3 | 320 × 320 | 34.0% / 94.31% | 56.5% / 98.05% |
+| ChessQ Lite V6 | 644 × 644 | 62.0% / 98.66% | 64.4% / 97.87% |
+
+<details>
+<summary>Per-dataset test split breakdown (all 16 test splits)</summary>
+
+| Dataset (test split) | ChessCam MobileNetV4 v3 | ChessQ Lite V6 |
+| :--- | ---: | ---: |
+| ChessQ Test (crop) | 34.0% / 94.31% | 62.0% / 98.66% |
+| ChessQ Test (whole) | 12.0% / 92.22% | 62.0% / 98.81% |
+| ChessReD | - | 98.9% / 99.98% |
+| ChessCog | - | 98.0% / 99.97% |
+| ChessCam | - | 33.4% / 97.11% |
+| SLCC | - | 84.7% / 99.49% |
+| CVChess | - | 100.0% / 100.00% |
+| Synthetic | - | 41.7% / 96.80% |
+| Digitizer | - | 94.1% / 99.91% |
+| Fenit | - | 81.0% / 99.14% |
+| Samryan | - | 37.0% / 95.21% |
+| YunkerChess | 75.0% / 99.13% | 81.5% / 99.35% |
+| ChessFlow | 48.0% / 98.05% | 73.0% / 98.78% |
+| Anna Cramling | 40.3% / 96.07% | 47.7% / 95.93% |
+| Charlotte | - | 91.7% / 99.76% |
+| ChessBase India | 62.6% / 98.96% | 77.1% / 99.20% |
+| MaDD | - | 15.3% / 94.21% |
+
+</details>
+
+### Video-Level Evaluation — Record / Upload Mode
+
+Replayed with `@chesscam/recorder` `BeamTracker` on the 78 held-out test games across all 6 channels at 4 fps.
+
+| Model | Perfect Games | Correct Prefix | Corrections | Misread Sq/Frame |
+| :--- | ---: | ---: | ---: | ---: |
+| ChessCam MobileNetV4 v3 | 55/78 (70.5%) | 86.5% | 406 (5.21/game) | 0.93 |
+
+<details>
+<summary>Per-channel Record mode breakdown</summary>
+
+| Channel | ChessCam MobileNetV4 v3 |
+| :--- | ---: |
+| YunkerChess | 37/42 (0.67 corr/g) |
+| ChessFlow | 7/13 (5.31 corr/g) |
+| Anna Cramling | 8/17 (16.12 corr/g) |
+| Charlotte | 2/3 (3.00 corr/g) |
+| ChessBase India | 1/2 (9.00 corr/g) |
+| MaDD | 0/1 (8.00 corr/g) |
+
+</details>
+
+### Video-Level Evaluation — Play Mode
+
+Replayed from both White and Black sides per test game (156 game-sides across 6 channels) with `@chesscam/recorder` `PlayTracker`.
+
+| Model | Perfect Game-Sides | Wrong Moves Sent | Unsent User Moves | Median Delay |
+| :--- | ---: | ---: | ---: | ---: |
+| ChessCam MobileNetV4 v3 | 102/156 (65.4%) | 10 (0.4%) | 165 (6.5%) | 1.85 s |
+
+<details>
+<summary>Per-channel Play mode breakdown (perfect sides, wrong / unsent moves)</summary>
+
+| Channel | ChessCam MobileNetV4 v3 |
+| :--- | ---: |
+| YunkerChess | 70/84 (1w / 21u) |
+| ChessFlow | 10/26 (0w / 34u) |
+| Anna Cramling | 14/34 (9w / 99u) |
+| Charlotte | 6/6 (0w / 0u) |
+| ChessBase India | 2/4 (0w / 3u) |
+| MaDD | 0/2 (0w / 8u) |
+
+</details>
+<!-- END:EVAL_TABLES -->
+
+### Speed
+
+Median time per frame with LiteRT.js 2.6.0 in Chrome on a cool Pixel 7a's CPU (WebAssembly, 8 threads):
+
+| Model | Time per frame |
+| :--- | ---: |
+| ChessCam MobileNetV4 v3 | 103 ms |
+
+## Training
+
+Two stages, both at 320 × 320:
+
+1. **Reading the board:** 30 epochs on 117,477 board crops from 12 datasets, distilled from ChessQ Lite V6.
+2. **Finding the board:** a position head is added and the model fine-tuned for 13 epochs on images with known board
+   corners.
+
+<details>
+<summary>Datasets</summary>
+
+| Dataset | Train | Val | Test | Total | Source |
+| :--- | ---: | ---: | ---: | ---: | :--- |
+| [YunkerChess](https://huggingface.co/datasets/PBatch23888/chesscam-yunker) | 62,321 | 7,074 | 5,085 | 74,480 | Frames from 600 blitz videos by [The Yunkers' Chess & Co](https://www.youtube.com/channel/UCwaKAQ6ZGQUC8_HhOZ20Vlw), labelled from the 2D board the videos show beside the real one, keeping only frames where the position had stood still for at least half a second |
+| ChessCam | 15,653 | 71 | 2,275 | 17,999 | Frames from recorded [ChessCam](https://www.chesscam.net) games, labelled by converting the app's piece boxes and board grids to FENs, leaving out pieces standing beside the board |
+| [ChessReD](https://data.4tu.nl/datasets/99b5c721-280b-450b-b058-b2900b69a90f) | 6,479 | 2,192 | 2,129 | 10,800 | ChessReD |
+| Synthetic | 4,527 | 140 | 333 | 5,000 | Blender renders |
+| [ChessCog](https://osf.io/xf3ka/) | 4,400 | 146 | 342 | 4,888 | ChessCog |
+| [SLCC](https://huggingface.co/datasets/joelseytre/slcc) | 1,475 | 326 | 373 | 2,174 | SLCC |
+| [Digitizer](https://github.com/OliverButlerSU/Realtime-Chess-Digitizer) | 1,027 | 141 | 188 | 1,356 | Webcam frames of 20 games from Oliver Butler's [Realtime-Chess-Digitizer](https://github.com/OliverButlerSU/Realtime-Chess-Digitizer) (CC0) |
+| [Samryan](https://github.com/samryan18/chess-dataset) | 408 | 46 | 46 | 500 | Overhead photos from Sam Ryan and Mukund Vaidya's [chess-dataset](https://github.com/samryan18/chess-dataset) (MIT) |
+| [Fenit](https://data.mendeley.com/datasets/wpp9xnbcp6/1) | 268 | 58 | 58 | 384 | Phone photos from "Annotated Image Dataset for Fenit: Automatic Chessboard Digitization and FEN Generation" (Harjanto, Oei and Susanto, Binus University; CC BY 4.0) |
+| [CVChess](https://drive.google.com/drive/folders/1lxS3GpYvDLU_1a9oqzIRlNmJUSYbmGZp) | 224 | 64 | 64 | 352 | CVChess, with the labels released with ChessQueries (CC BY-NC 4.0) |
+| [Charlotte](https://huggingface.co/datasets/PBatch23888/chesscam-charlotte-chess) | 2,652 | 450 | 351 | 3,453 | Frames from blitz and rapid videos by [Charlotte Chess Center](https://www.youtube.com/@charlottechesscenter), labelled from the 2D board the videos show beside the real one |
+| [MaDD](https://huggingface.co/datasets/PBatch23888/chesscam-madd-chess-club) | 906 | 120 | 150 | 1,176 | Frames from club blitz and rapid videos by [Meltham and Denby Dale Chess Club](https://www.youtube.com/@MelthamandDenbyDaleChessClub), labelled the same way |
+| [ChessQ Test](https://huggingface.co/datasets/joelseytre/chessq-test) | – | – | 50 | 50 | Human-reviewed photos chosen as hard but fair cases, across 15 chess-set types, viewpoints, lighting and backgrounds, by Joël Seytre (CC BY-NC 4.0) |
+| **All** | **100,340** | **10,828** | **11,444** | **122,612** | |
+
+Every crop is exactly the board region, with no margin.
+
+</details>
+
+<details>
+<summary>Full training recipe</summary>
+
+**Stage 1.** The encoder starts from timm's `mobilenetv4_conv_medium.e250_r384_in12k_ft_in1k` weights (ImageNet-12k
+then ImageNet-1k); the decoder starts from scratch. Batch 64, learning rate 3e-4 after 3 warm-up epochs, bf16 mixed
+precision. The loss is the cross-entropy with the labels, plus:
+
+- the KL divergence from Lite V6's (`cq-vit-s-644-v6-seed1`, 644 × 644) probabilities for each square (weight 1.0,
+  temperature 2, scaled by its square);
+- attention distillation: the student's last-layer cross-attention (its 20 × 20 and 10 × 10 feature-map weights
+  projected onto a normalised 20 × 20 grid) matched to Lite V6's 46 × 46 patch attention (area-pooled to 20 × 20)
+  by KL divergence (weight 1.0).
+
+**Stage 2.** Batch 32, bf16 mixed precision:
+
+1. 12 epochs with the encoder frozen: decoder, queries and piece head at learning rate 1e-4, position head at 1e-3,
+   100 warm-up steps and cosine decay.
+2. 1 epoch with the encoder unfrozen: half those learning rates, and a tenth of that for the encoder.
+
+The loss is the cross-entropy with the labels, plus the KL divergence from the frozen Stage 1 model (temperature 2),
+plus 0.1 × the Gaussian negative log-likelihood of each square's true centre. Positions are learnt from ChessReD
+(including corners fitted by a model), ChessCog, the synthetic renders, SLCC, ChessCam's board grids, and the
+training videos of YunkerChess and [ChessFlow](https://huggingface.co/datasets/PBatch23888/chesscam-chessflow). Each
+epoch adds 10,000 YunkerChess crops for reading only. Images are cut at random around the board (a quarter exactly to
+the board, 15% the whole image, the rest a box 1 to 3 times the board's size, which the board may run off) and turned
+through random multiples of 90°.
+
+</details>

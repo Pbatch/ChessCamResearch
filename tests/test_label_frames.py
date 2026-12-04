@@ -15,6 +15,7 @@ from camera_chess.labels.frames import (
     fit_lattice,
     is_excluded,
     load_frame,
+    piece_squares,
     read_yolo,
     rotate,
     source,
@@ -218,3 +219,21 @@ def test_auto_xcorners_need_a_passed_review(labels_root):
     assert frames.auto_xcorners("nyh_1", "train", labels_root) is None
     assert not frames.has_xcorners("nyh_1", "train", labels_root)
     assert frames.has_xcorners("game_3", "train", labels_root)
+
+
+def test_piece_squares_drops_pieces_standing_beside_the_board():
+    # Lattice coords are pixels / 60, so the board spans x, y in [-60, 420]
+    H = np.diag([1 / 60, 1 / 60, 1.0])
+    boxes = np.array(
+        [
+            # On the edge rank: anchor (y = 429 - 10) on the board, box bottom 0.15 squares past the edge
+            [195.0, 369.0, 225.0, 429.0],
+            # A captured piece: anchor 0.42 squares past the edge (inside the margin), box bottom 0.58 past it
+            [255.0, 380.0, 285.0, 455.0],
+        ]
+    )
+    loose = piece_squares(boxes, H, anchor_ratio=1 / 3, margin=0.5)
+    assert (loose[:, 0] >= 0).all()
+    strict = piece_squares(boxes, H, anchor_ratio=1 / 3, margin=0.5, bottom_margin=0.25)
+    assert strict[0].tolist() == loose[0].tolist() and strict[1].tolist() == [-1, -1]
+    assert piece_squares(np.zeros((0, 4)), H, 1 / 3, 0.5, 0.25).shape == (0, 2)

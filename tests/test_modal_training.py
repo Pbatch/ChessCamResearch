@@ -17,7 +17,12 @@ pytest.importorskip("modal")
 pytest.importorskip("wandb")
 
 from camera_chess.chessqueries.models.chessqueries_model import HeadType
-from camera_chess.chessqueries.train.training_job import ChessQueriesTrainingJob, LrScaling, TrainingConfig
+from camera_chess.chessqueries.train.training_job import (
+    ChessQueriesTrainingJob,
+    LrScaling,
+    TrainingConfig,
+    VolumeCheckpoint,
+)
 from camera_chess.config import get_config
 
 SCRIPT = Path(__file__).parents[1] / "scripts" / "train_chessqueries_modal.py"
@@ -117,7 +122,6 @@ def test_bad_settings_fail_before_submitting(tmp_path: Path, monkeypatch: pytest
         {"datasets": "chessred,imagenet"},
         {"augment": "sideways"},
         {"lr_scaling": "cubic"},
-        {"all_splits": True, "datasets": "chesscam,yunker", "eval_datasets": "chesscam,chessred"},
     ],
 )
 def test_config_rejects_bad_settings(change: dict[str, Any]) -> None:
@@ -290,3 +294,26 @@ def test_string_settings_become_enums_that_serialize_as_before() -> None:
     assert config.head_type is HeadType.LINEAR and config.lr_scaling is LrScaling.LINEAR
     saved = json.loads(json.dumps(asdict(config)))
     assert {key: saved[key] for key in settings} == settings
+
+
+def test_volume_checkpoint_batches_best_and_last_and_throttles_last_only(tmp_path: Path, monkeypatch) -> None:
+    commit = Mock()
+    cb = VolumeCheckpoint(tmp_path, commit, keep_best=True, min_commit_interval_s=300.0)
+    monkeypatch.setattr(VolumeCheckpoint.__mro__[1], "_save_checkpoint", lambda self, trainer, filepath: None)
+
+    trainer = Mock()
+    # Both best and last saved in the same epoch -> only one commit on flush
+    cb._save_checkpoint(trainer, str(tmp_path / "checkpoints" / "best.ckpt"))
+    cb._save_checkpoint(trainer, str(tmp_path / "checkpoints" / "last.ckpt"))
+    assert commit.call_count == 0
+    cb._flush_commit()
+    assert commit.call_count == 1
+
+    # Immediate last-only save within the throttle window does not commit yet
+    cb._save_checkpoint(trainer, str(tmp_path / "checkpoints" / "last.ckpt"))
+    cb._flush_commit()
+    assert commit.call_count == 1
+
+    # Forced flush at fit end commits the pending last checkpoint
+    cb._flush_commit(force=True)
+    assert commit.call_count == 2

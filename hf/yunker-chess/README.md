@@ -91,7 +91,7 @@ match (a download of another encoding, or frames out of step) is reported.
 
 Splits are by whole video: no video is in two. Validation is 10% of the frames that aren't test, as whole videos
 picked by a hash of their ids. The test videos are the ones the
-[ChessQ ChessCam](https://huggingface.co/PBatch23888/chessq-chesscam) model's move-tracking evaluation replays,
+[ChessCam MobileNetV4](https://huggingface.co/PBatch23888/chesscam-mobilenetv4) model's move-tracking evaluation replays,
 held back from its training.
 
 ## Frames (`frames`, the default)

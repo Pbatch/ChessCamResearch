@@ -37,8 +37,8 @@ from camera_chess.config import get_config
 from camera_chess.labels.frames import (
     SYMBOLS,
     apply_label_fixes,
-    assign_squares,
     load_frame,
+    piece_squares,
     read_yolo,
     rotate,
     to_fen,
@@ -48,8 +48,8 @@ from camera_chess.local_server import LocalHandler, save_json, serve
 # In the labels folder
 PREDICTIONS = "test_predictions_lite_ft_chesscam.json"
 VERDICTS = "test_label_review.json"
-# The make_chessqueries_dataset.py defaults the dataset was built with
-ANCHOR_RATIO, MARGIN = 1 / 3, 0.5
+# The make_chessqueries_dataset.py settings the dataset was built with
+ANCHOR_RATIO, MARGIN, BOTTOM_MARGIN = 1 / 3, 0.5, 0.25
 
 
 CHESSQ_SYMBOLS = ["", "P", "N", "B", "R", "Q", "K", "p", "n", "b", "r", "q", "k"]
@@ -89,11 +89,7 @@ def piece_boxes(frame, k: int, root: Path) -> list[dict]:
     classes, boxes = read_yolo(root / "pieces" / frame.split / "labels" / f"{frame.name}.txt", width, height)
     if not len(boxes):
         return []
-    anchors = np.stack(
-        [(boxes[:, 0] + boxes[:, 2]) / 2, boxes[:, 3] - ANCHOR_RATIO * (boxes[:, 2] - boxes[:, 0])], axis=1
-    )
-    lattice = cv2.perspectiveTransform(anchors[None].astype(np.float32), frame.H)[0]
-    squares = assign_squares(lattice, MARGIN)
+    squares = piece_squares(boxes, frame.H, ANCHOR_RATIO, MARGIN, BOTTOM_MARGIN)
     result = []
     for c, box, square in zip(classes, boxes, squares):
         index = None
@@ -137,7 +133,7 @@ def build_items(
         group = annotation["group"]
         report = groups[group]
         k = report.get("manual_rotation", report.get("model_rotation", report["prior_rotation"]))
-        frame = load_frame(name, group.split("/")[0], root, ANCHOR_RATIO, MARGIN)
+        frame = load_frame(name, group.split("/")[0], root, ANCHOR_RATIO, MARGIN, BOTTOM_MARGIN)
         # The grid must reproduce the dataset's label, or the outlines would point at the wrong square
         rebuilt = (
             frame

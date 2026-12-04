@@ -76,6 +76,9 @@ def _spatial_attention_map(model: nn.Module, weights: torch.Tensor, size: int | 
         w = w[:, :, prefix:]
         g = round(w.shape[-1] ** 0.5)
         spatial = w.reshape(b, q, g, g)
+    elif getattr(model, "fpn_fuse", False):
+        g = round(n**0.5)
+        spatial = w.reshape(b, q, g, g)
     else:
         g2 = round((n / 5) ** 0.5)
         g1 = 2 * g2
@@ -161,13 +164,10 @@ class JointDataModule(pl.LightningDataModule):
         augment: Augment | str = Augment.PHOTOMETRIC,
         normalization: Normalization = Normalization.IMAGENET,
         gpu_augment: bool = False,
-        all_splits: bool = False,
         image_cache: Path | None = None,
     ) -> None:
         super().__init__()
         self.sources = tuple(sources)
-        # Train on every split of every source (train, val and test) and skip validation
-        self.all_splits = all_splits
         self.resolution = resolution
         self.batch_size = batch_size
         self.workers = workers
@@ -203,11 +203,11 @@ class JointDataModule(pl.LightningDataModule):
             ds = get_dataset(name)
             if Split.TRAIN not in ds.splits:
                 raise ValueError(f"{name.value} lacks a TRAIN split; cannot join-train on it.")
-            has_val = Split.VAL in ds.splits and not self.all_splits
-            train_splits = ds.splits if self.all_splits else (Split.TRAIN,)
+            has_val = Split.VAL in ds.splits
+            # Test splits are strictly held out and never loaded during training.
             if self.gpu_augment is not None:
                 tf = square_uint8(self.resolution)
-                train_parts.extend(ds.torch_dataset(split, transform=tf, uint8=True) for split in train_splits)
+                train_parts.append(ds.torch_dataset(Split.TRAIN, transform=tf, uint8=True))
                 if has_val:
                     val_parts.append(ds.torch_dataset(Split.VAL, transform=tf, uint8=True))
                 continue
@@ -215,14 +215,11 @@ class JointDataModule(pl.LightningDataModule):
                 self.resolution, train=True, augment=self.augment, normalization=self.normalization
             )
             val_tf = build_transform(self.resolution, train=False, normalization=self.normalization)
-            train_parts.extend(ds.torch_dataset(split, transform=train_tf) for split in train_splits)
+            train_parts.append(ds.torch_dataset(Split.TRAIN, transform=train_tf))
             if has_val:
                 val_parts.append(ds.torch_dataset(Split.VAL, transform=val_tf))
         self._apply_image_cache(train_parts + val_parts)
         self.train_ds = ConcatDataset(train_parts)
-        if self.all_splits:
-            self.val_ds = None
-            return
         if not val_parts:
             raise ValueError("No source has a VAL split, which checkpointing needs")
         self.val_ds = ConcatDataset(val_parts)
@@ -277,6 +274,8 @@ class LitChessQueriesModel(_ValMetricsMixin, pl.LightningModule):
         encoder_name: str = DEFAULT_ENCODER,
         freeze_encoder: bool = True,
         decoder_layers: int = 4,
+        decoder_ff_mult: int = 4,
+        fpn_fuse: bool = False,
         lr: float = 1e-4,
         encoder_lr: float = 1e-5,
         weight_decay: float = 0.05,
@@ -312,6 +311,8 @@ class LitChessQueriesModel(_ValMetricsMixin, pl.LightningModule):
             encoder_name=encoder_name,
             freeze_encoder=starts_frozen,
             decoder_layers=decoder_layers,
+            decoder_ff_mult=decoder_ff_mult,
+            fpn_fuse=fpn_fuse,
             aux_heads=aux_weight > 0,
             drop_path_rate=drop_path_rate,
             head_type=head_type,

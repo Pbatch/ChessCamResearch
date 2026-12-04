@@ -4,6 +4,6 @@
   "type": "module",
   "description": "Replays saved model outputs through ChessCam's move tracking (scripts/tracking_benchmark/run.py)",
   "dependencies": {
-    "@chesscam/recorder": "0.2.0"
+    "@chesscam/recorder": "0.4.2"
   }
 }

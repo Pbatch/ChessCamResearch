@@ -3,6 +3,7 @@ with a shared per-square classification head."""
 
 from __future__ import annotations
 
+import functools
 import math
 import re
 from dataclasses import dataclass
@@ -44,6 +45,7 @@ def encoder_stride(encoder_name: str) -> int:
     return int(match.group(1)) if match is not None else CNN_STRIDE
 
 
+@functools.lru_cache(maxsize=16)
 def sine_positions(h: int, w: int, dim: int, device: torch.device) -> torch.Tensor:
     """2D sine/cosine position codes, (h*w, dim) row-major, from cell centres in [0, 1], so maps
     of different strides over the same image get matching codes at the same place"""
@@ -127,6 +129,8 @@ class ChessQueriesModel(BoardRecognizer):
         freeze_encoder: bool = True,
         decoder_layers: int = 4,
         nheads: int = 8,
+        decoder_ff_mult: int = 4,
+        fpn_fuse: bool = False,
         aux_heads: bool = False,
         drop_path_rate: float = 0.0,
         head_type: HeadType | str = HeadType.QUERY,
@@ -135,8 +139,12 @@ class ChessQueriesModel(BoardRecognizer):
         # str accepted for checkpoint hparams round-trips; unknown values raise here.
         self.head_type = HeadType(head_type)
         self.is_vit = is_vit(encoder_name)
+        self.decoder_ff_mult = decoder_ff_mult
+        self.fpn_fuse = fpn_fuse
         # timm encoders (ViT, EVA, CNN) expose different attributes; keep them untyped.
         if self.is_vit:
+            if fpn_fuse:
+                raise ValueError("fpn_fuse only applies to CNN encoders")
             self.encoder: Any = timm.create_model(
                 encoder_name,
                 pretrained=pretrained,
@@ -148,8 +156,9 @@ class ChessQueriesModel(BoardRecognizer):
         else:
             if self.head_type is not HeadType.QUERY:
                 raise ValueError("A CNN encoder needs the query head")
-            # The last two stages (strides 16 and 32), each projected to the decoder's width and
-            # tagged with a level embedding; the decoder's queries attend over both
+            # The last two stages (strides 16 and 32), each projected to the decoder's width.
+            # With fpn_fuse, stride-32 is 2x nearest-upsampled and added to stride-16 (one grid);
+            # otherwise both grids are tagged with a level embedding and concatenated.
             cnn: Any = timm.create_model(
                 encoder_name,
                 pretrained=pretrained,
@@ -160,7 +169,8 @@ class ChessQueriesModel(BoardRecognizer):
             self.encoder = cnn
             dim = CNN_DECODER_DIM
             self.memory_proj = nn.ModuleList(nn.Conv2d(c, dim, 1) for c in cnn.feature_info.channels())
-            self.level_emb = nn.Embedding(len(self.memory_proj), dim)
+            if not fpn_fuse:
+                self.level_emb = nn.Embedding(len(self.memory_proj), dim)
 
         self.freeze_encoder = freeze_encoder
         if freeze_encoder:
@@ -172,7 +182,7 @@ class ChessQueriesModel(BoardRecognizer):
         # and spatial correspondence is kept.
         if self.head_type is HeadType.QUERY:
             self.queries = SquareQueries(dim)
-            self.decoder = QueryDecoder(dim, nheads, decoder_layers, ff_dim=4 * dim)
+            self.decoder = QueryDecoder(dim, nheads, decoder_layers, ff_dim=decoder_ff_mult * dim)
         self.norm = nn.LayerNorm(dim)
         self.head = nn.Linear(dim, NUM_CLASSES)  # shared across all 64 squares
 
@@ -198,6 +208,13 @@ class ChessQueriesModel(BoardRecognizer):
         return feats if self.is_vit else self.cnn_memory(feats)
 
     def cnn_memory(self, maps: list[torch.Tensor]) -> torch.Tensor:
+        if self.fpn_fuse:
+            m16 = self.memory_proj[0](maps[0])
+            m32 = self.memory_proj[1](maps[1])
+            fused = m16 + F.interpolate(m32, size=m16.shape[-2:], mode="nearest")
+            _, d, h, w = fused.shape
+            pos = sine_positions(h, w, d, fused.device).to(fused.dtype)
+            return fused.flatten(2).transpose(1, 2) + pos
         tokens = []
         for level, (proj, fmap) in enumerate(zip(self.memory_proj, maps, strict=True)):
             m = proj(fmap)  # (B, dim, h, w)

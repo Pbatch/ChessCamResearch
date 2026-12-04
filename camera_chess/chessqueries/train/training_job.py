@@ -68,6 +68,8 @@ RESUME_FIXED = (
     "datasets",
     "head_type",
     "decoder_layers",
+    "decoder_ff_mult",
+    "fpn_fuse",
     "batch_size",
     "lr_scaling",
 )
@@ -99,11 +101,10 @@ class TrainingConfig:
     augment: Augment = Augment.GEOMETRIC_MILD
     # Augment on the GPU per batch; loader workers on CPU then only decode and resize
     gpu_augment: bool = True
-    # Train on every split (train, val and test) of `datasets`, with no validation; only the last
-    # weights are kept, and the test scores only cover eval datasets that weren't trained on
-    all_splits: bool = False
     head_type: HeadType = HeadType.QUERY
     decoder_layers: int = 4
+    decoder_ff_mult: int = 4
+    fpn_fuse: bool = False
     seed: int = 1
     workers: int = 8
     # Start from released weights (a .safetensors on the volume) instead of DINOv2 alone
@@ -143,8 +144,6 @@ class TrainingConfig:
         self.eval_sources()
         if self.distill_weight < 0 or self.distill_temperature <= 0 or self.attn_distill_weight < 0:
             raise ValueError("Use non-negative distillation weights and a positive temperature")
-        if self.all_splits and set(self.sources()) & set(self.eval_sources()):
-            raise ValueError("With all_splits the test splits are trained on, so evaluate only on other datasets")
 
     def sources(self) -> tuple[DatasetName, ...]:
         return tuple(DatasetName(name.strip()) for name in self.datasets.split(",") if name.strip())
@@ -166,8 +165,15 @@ def check_weights_match(path: Path, config: TrainingConfig) -> None:
         "encoder_name": config.encoder,
         "head_type": config.head_type.value,
         "decoder_layers": str(config.decoder_layers),
+        "decoder_ff_mult": str(config.decoder_ff_mult),
+        "fpn_fuse": str(config.fpn_fuse).lower(),
     }
-    mismatched = {key: (metadata.get(key), value) for key, value in expected.items() if metadata.get(key) != value}
+    defaults = {"decoder_ff_mult": "4", "fpn_fuse": "false"}
+    mismatched = {
+        key: (metadata.get(key, defaults.get(key)), value)
+        for key, value in expected.items()
+        if metadata.get(key, defaults.get(key)) != value
+    }
     if mismatched:
         raise ValueError(f"{path} doesn't match the run's settings (weights, run): {mismatched}")
 
@@ -363,13 +369,14 @@ class ChessQueriesTrainingJob:
                 config.workers,
                 augment=config.augment,
                 gpu_augment=config.gpu_augment,
-                all_splits=config.all_splits,
                 image_cache=self.image_cache,
             )
             model = LitChessQueriesModel(
                 encoder_name=config.encoder,
                 freeze_encoder=False,
                 decoder_layers=config.decoder_layers,
+                decoder_ff_mult=config.decoder_ff_mult,
+                fpn_fuse=config.fpn_fuse,
                 lr=config.learning_rate * config.lr_factor(),
                 encoder_lr=config.encoder_learning_rate * config.lr_factor(),
                 weight_decay=config.weight_decay,
@@ -391,7 +398,7 @@ class ChessQueriesTrainingJob:
             model.model.compile()
             if teacher is not None:
                 teacher.compile()
-            callback = VolumeCheckpoint(output, self.commit, keep_best=not config.all_splits)
+            callback = VolumeCheckpoint(output, self.commit, keep_best=True)
             wandb_logger = create_wandb_logger(
                 output,
                 run_name=config.run_name,
@@ -406,7 +413,6 @@ class ChessQueriesTrainingJob:
                 precision=config.precision,
                 gradient_clip_val=1.0,
                 log_every_n_steps=20,
-                limit_val_batches=0 if config.all_splits else None,
                 callbacks=[callback, LearningRateMonitor(logging_interval="step")],
                 logger=[CSVLogger(str(output), name="logs"), wandb_logger],
                 default_root_dir=output,

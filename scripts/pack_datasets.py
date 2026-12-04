@@ -1,5 +1,5 @@
 """Pack the datasets (ChessReD, ChessCog, ChessCam, SLCC, synthetic, Yunker, CVChess, Digitizer, Fenit,
-Samryan) into one tar with smaller images.
+Samryan, ChessFlow) into one tar with smaller images.
 
 Images whose shorter side exceeds --max-side are shrunk to it (aspect kept) and every image is
 stored as JPEG, so the tar holds no more pixels than training at that resolution uses: the
@@ -28,6 +28,7 @@ from PIL import Image
 from tqdm import tqdm
 
 from camera_chess.config import REPO_ROOT, get_config
+from camera_chess.videos.sources import VIDEO_SOURCES
 
 # The folders (or files) under data/ each dataset's loader reads; SLCC's folder also holds its release
 # bundle and source videos. The synthetic renders are the 5k set from camera_chess/synthetic/render.py
@@ -38,14 +39,14 @@ DATASETS: dict[str, tuple[str, ...]] = {
     "chesscam": ("chesscam",),
     "slcc": ("slcc/dataset",),
     "synthetic": ("synthetic_5k",),
-    # Crops from camera_chess/videos/make_training_data.py; data/yunker holds the source videos
-    "yunker": ("yunker_crops",),
     # Its labels are vendored in the package; only the photos are data
     "cvchess": ("cvchess/images",),
     # Built crops and annotations; source/ holds the raw downloads they were made from
     "digitizer": ("digitizer/images", "digitizer/annotations.json"),
     "fenit": ("fenit/images", "fenit/annotations.json"),
     "samryan": ("samryan/images", "samryan/annotations.json"),
+    # Crops from camera_chess/videos/make_training_data.py for each YouTube channel
+    **{s.name: (s.crops_dir_name,) for s in VIDEO_SOURCES.values()},
 }
 IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png"}
 

@@ -22,6 +22,8 @@ from camera_chess.chessqueries.data.base import (
 if TYPE_CHECKING:
     from camera_chess.chessqueries.data.chesscam import ChessCam
     from camera_chess.chessqueries.data.chesscog import ChessCog
+    from camera_chess.chessqueries.data.chessq_test import ChessQTest
+    from camera_chess.chessqueries.data.chessq_test_whole import ChessQTestWhole
     from camera_chess.chessqueries.data.chessred import ChessReD
     from camera_chess.chessqueries.data.cvchess import CVChess, Viewpoint
     from camera_chess.chessqueries.data.digitizer import Digitizer
@@ -29,21 +31,37 @@ if TYPE_CHECKING:
     from camera_chess.chessqueries.data.samryan import Samryan
     from camera_chess.chessqueries.data.slcc import SLCC
     from camera_chess.chessqueries.data.synthetic import Synthetic
-    from camera_chess.chessqueries.data.yunker import Yunker
+    from camera_chess.chessqueries.data.video_crops import (
+        AnnaCramling,
+        CharlotteChess,
+        ChessBaseIndia,
+        ChessFlow,
+        MaDDChessClub,
+        VideoCropDataset,
+        Yunker,
+    )
 
 # Exported name -> module that defines it
 _LAZY = {
+    "AnnaCramling": "video_crops",
+    "CharlotteChess": "video_crops",
+    "ChessBaseIndia": "video_crops",
     "ChessCam": "chesscam",
+    "ChessFlow": "video_crops",
     "ChessCog": "chesscog",
+    "ChessQTest": "chessq_test",
+    "ChessQTestWhole": "chessq_test_whole",
     "ChessReD": "chessred",
     "CVChess": "cvchess",
     "Viewpoint": "cvchess",
     "Digitizer": "digitizer",
     "Fenit": "fenit",
+    "MaDDChessClub": "video_crops",
     "Samryan": "samryan",
     "SLCC": "slcc",
     "Synthetic": "synthetic",
-    "Yunker": "yunker",
+    "VideoCropDataset": "video_crops",
+    "Yunker": "video_crops",
 }
 
 
@@ -57,20 +75,28 @@ def __getattr__(name: str):
 __all__ = [
     "DATASET_REGISTRY",
     "SLCC",
+    "AnnaCramling",
     "BoardImageDataset",
     "BoardSample",
     "CVChess",
+    "CharlotteChess",
+    "ChessBaseIndia",
     "ChessCam",
     "ChessCog",
     "ChessDataset",
+    "ChessFlow",
+    "ChessQTest",
+    "ChessQTestWhole",
     "ChessReD",
     "DatasetCompleteness",
     "DatasetIncompleteError",
     "DatasetName",
     "Digitizer",
     "Fenit",
+    "MaDDChessClub",
     "Samryan",
     "Synthetic",
+    "VideoCropDataset",
     "Viewpoint",
     "Yunker",
     "get_dataset",

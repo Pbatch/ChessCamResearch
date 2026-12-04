@@ -14,7 +14,7 @@ from safetensors.torch import load_file, save_file
 from camera_chess.chessqueries.models.chessqueries_model import ChessQueriesModel, HeadType
 
 FORMAT_NAME = "chessqueries-safetensors-v1"
-WEIGHTS_LICENSE = "PolyForm-Noncommercial-1.0.0"
+WEIGHTS_LICENSE = "MIT"
 REQUIRED_METADATA = {
     "format",
     "encoder_name",
@@ -80,6 +80,8 @@ def load_safetensors_model(path: Path, *, device: str = "cpu") -> ChessQueriesMo
         freeze_encoder=_as_bool(metadata["freeze_encoder"], "freeze_encoder"),
         decoder_layers=int(metadata["decoder_layers"]),
         nheads=int(metadata["nheads"]),
+        decoder_ff_mult=int(metadata.get("decoder_ff_mult", 4)),
+        fpn_fuse=_as_bool(metadata.get("fpn_fuse", "false"), "fpn_fuse"),
         aux_heads=_as_bool(metadata["aux_heads"], "aux_heads"),
         drop_path_rate=float(metadata["drop_path_rate"]),
         head_type=metadata["head_type"],
@@ -124,6 +126,8 @@ def export_lightning_safetensors(
         "encoder_name": _metadata_value(hparams.get("encoder_name")),
         "decoder_layers": str(hparams.get("decoder_layers", 4)),
         "nheads": "8",
+        "decoder_ff_mult": str(hparams.get("decoder_ff_mult", 4)),
+        "fpn_fuse": str(bool(hparams.get("fpn_fuse", False))).lower(),
         "aux_heads": str(float(hparams.get("aux_weight", 0.0)) > 0).lower(),
         "drop_path_rate": str(hparams.get("drop_path_rate", 0.0)),
         "head_type": _metadata_value(hparams.get("head_type", HeadType.QUERY)),
@@ -138,3 +142,21 @@ def export_lightning_safetensors(
     output.parent.mkdir(parents=True, exist_ok=True)
     save_file(dict(sorted(state.items())), str(output), metadata=metadata)
     return metadata
+
+
+def load_checkpoint_model(
+    checkpoint: Path | str,
+    *,
+    device: str = "cpu",
+    fp32: bool = False,
+) -> ChessQueriesModel:
+    """Load a ``.safetensors`` export or a Lightning ``.ckpt`` in eval mode."""
+    path = Path(checkpoint)
+    if path.suffix == ".safetensors":
+        model = load_safetensors_model(path, device=device)
+        return model.float() if (fp32 or torch.device(device).type == "cpu") else model
+    from camera_chess.chessqueries.train.lit import LitChessQueriesModel
+
+    lit = LitChessQueriesModel.load_from_checkpoint(str(path), map_location=device)
+    model = lit.model.eval()
+    return (model.float() if fp32 else model).to(device)

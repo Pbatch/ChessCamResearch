@@ -62,18 +62,9 @@ class Predictor:
     ) -> Predictor:
         if device is None:
             device = "cuda" if torch.cuda.is_available() else "cpu"
-        checkpoint = Path(checkpoint)
-        if checkpoint.suffix == ".safetensors":
-            from camera_chess.chessqueries.models.checkpoint import load_safetensors_model
+        from camera_chess.chessqueries.models.checkpoint import load_checkpoint_model
 
-            model = load_safetensors_model(checkpoint, device=device)
-            if torch.device(device).type == "cpu":
-                model = model.float()
-        else:
-            from camera_chess.chessqueries.train.lit import LitChessQueriesModel
-
-            lit = LitChessQueriesModel.load_from_checkpoint(str(checkpoint), map_location=device)
-            model = lit.model.eval().to(device)
+        model = load_checkpoint_model(checkpoint, device=device)
         return cls(model, resolution=resolution, device=device)
 
     @torch.no_grad()

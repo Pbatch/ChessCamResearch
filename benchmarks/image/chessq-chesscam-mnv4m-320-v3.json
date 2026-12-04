@@ -1,0 +1,224 @@
+{
+  "model_id": "chessq-chesscam-mnv4m-320-v3",
+  "label": "ChessCam MobileNetV4 v3",
+  "backend": "tensorrt",
+  "checkpoint": "models/chessq-mnv4-conv-m-320-v3.onnx",
+  "checkpoint_sha256": "b2f9fd53b6f1410472494adec95a97c9b5d5c7d9d16739e1ad39cf93d9139429",
+  "resolution": 320,
+  "precision": "trt-fp16",
+  "evaluated_at": "2026-12-02T22:16:40.384759+00:00",
+  "trained_on_test_splits": [
+    "charlotte_chess",
+    "chesscam",
+    "chesscog",
+    "chessred",
+    "cvchess",
+    "digitizer",
+    "fenit",
+    "madd_chess_club",
+    "samryan",
+    "slcc",
+    "synthetic"
+  ],
+  "datasets": {
+    "chessq_test": {
+      "n_boards": 50,
+      "board_accuracy": 0.34,
+      "per_square_accuracy": 0.943125,
+      "occupancy_accuracy": 0.9603125,
+      "piece_accuracy_given_occupied": 0.8480885311871227,
+      "mean_wrong_squares": 3.64,
+      "board_accuracy@0": 0.34,
+      "board_accuracy@1": 0.52,
+      "board_accuracy@2": 0.64,
+      "board_accuracy@3": 0.7,
+      "board_accuracy@5": 0.76,
+      "board_accuracy@10": 0.9,
+      "evaluation": {
+        "dataset": "chessq_test",
+        "split": "test",
+        "mode": "strict",
+        "data_complete": true,
+        "expected_samples": 50,
+        "labelled_samples": 50,
+        "available_samples": 50,
+        "missing_images": 0,
+        "structural_issues": []
+      }
+    },
+    "chessq_test_whole": {
+      "n_boards": 50,
+      "board_accuracy": 0.12,
+      "per_square_accuracy": 0.9221875,
+      "occupancy_accuracy": 0.9471875,
+      "piece_accuracy_given_occupied": 0.783702213279678,
+      "mean_wrong_squares": 4.98,
+      "board_accuracy@0": 0.12,
+      "board_accuracy@1": 0.3,
+      "board_accuracy@2": 0.48,
+      "board_accuracy@3": 0.58,
+      "board_accuracy@5": 0.66,
+      "board_accuracy@10": 0.84,
+      "evaluation": {
+        "dataset": "chessq_test_whole",
+        "split": "test",
+        "mode": "strict",
+        "data_complete": true,
+        "expected_samples": 50,
+        "labelled_samples": 50,
+        "available_samples": 50,
+        "missing_images": 0,
+        "structural_issues": []
+      }
+    },
+    "chessred": {
+      "leaked": true
+    },
+    "chesscog": {
+      "leaked": true
+    },
+    "chesscam": {
+      "leaked": true
+    },
+    "slcc": {
+      "leaked": true
+    },
+    "cvchess": {
+      "leaked": true
+    },
+    "synthetic": {
+      "leaked": true
+    },
+    "digitizer": {
+      "leaked": true
+    },
+    "fenit": {
+      "leaked": true
+    },
+    "samryan": {
+      "leaked": true
+    },
+    "yunker": {
+      "n_boards": 5085,
+      "board_accuracy": 0.7504424778761062,
+      "per_square_accuracy": 0.991340953785644,
+      "occupancy_accuracy": 0.9947947394296952,
+      "piece_accuracy_given_occupied": 0.9810877078469276,
+      "mean_wrong_squares": 0.5541789577187807,
+      "board_accuracy@0": 0.7504424778761062,
+      "board_accuracy@1": 0.9083579154375615,
+      "board_accuracy@2": 0.952015732546706,
+      "board_accuracy@3": 0.9695181907571289,
+      "board_accuracy@5": 0.9775811209439528,
+      "board_accuracy@10": 0.9923303834808259,
+      "evaluation": {
+        "dataset": "yunker",
+        "split": "test",
+        "mode": "strict",
+        "data_complete": true,
+        "expected_samples": 5085,
+        "labelled_samples": 5085,
+        "available_samples": 5085,
+        "missing_images": 0,
+        "structural_issues": []
+      }
+    },
+    "chessflow": {
+      "n_boards": 1788,
+      "board_accuracy": 0.4798657718120805,
+      "per_square_accuracy": 0.9804512723713646,
+      "occupancy_accuracy": 0.9919428131991052,
+      "piece_accuracy_given_occupied": 0.9556876450929871,
+      "mean_wrong_squares": 1.2511185682326622,
+      "board_accuracy@0": 0.4798657718120805,
+      "board_accuracy@1": 0.6879194630872483,
+      "board_accuracy@2": 0.8053691275167785,
+      "board_accuracy@3": 0.895413870246085,
+      "board_accuracy@5": 0.9675615212527964,
+      "board_accuracy@10": 0.9988814317673378,
+      "evaluation": {
+        "dataset": "chessflow",
+        "split": "test",
+        "mode": "strict",
+        "data_complete": true,
+        "expected_samples": 1788,
+        "labelled_samples": 1788,
+        "available_samples": 1788,
+        "missing_images": 0,
+        "structural_issues": []
+      }
+    },
+    "anna_cramling": {
+      "n_boards": 1899,
+      "board_accuracy": 0.40337019483938913,
+      "per_square_accuracy": 0.960719457609268,
+      "occupancy_accuracy": 0.975373551869405,
+      "piece_accuracy_given_occupied": 0.9218067447143107,
+      "mean_wrong_squares": 2.5139547130068456,
+      "board_accuracy@0": 0.40337019483938913,
+      "board_accuracy@1": 0.5813586097946287,
+      "board_accuracy@2": 0.6677198525539758,
+      "board_accuracy@3": 0.7340705634544498,
+      "board_accuracy@5": 0.8404423380726699,
+      "board_accuracy@10": 0.9520800421274355,
+      "evaluation": {
+        "dataset": "anna_cramling",
+        "split": "test",
+        "mode": "strict",
+        "data_complete": true,
+        "expected_samples": 1899,
+        "labelled_samples": 1899,
+        "available_samples": 1899,
+        "missing_images": 0,
+        "structural_issues": []
+      }
+    },
+    "charlotte_chess": {
+      "leaked": true
+    },
+    "chessbase_india": {
+      "n_boards": 227,
+      "board_accuracy": 0.6255506607929515,
+      "per_square_accuracy": 0.9896062775330396,
+      "occupancy_accuracy": 0.9935985682819384,
+      "piece_accuracy_given_occupied": 0.9834244401340152,
+      "mean_wrong_squares": 0.6651982378854625,
+      "board_accuracy@0": 0.6255506607929515,
+      "board_accuracy@1": 0.8854625550660793,
+      "board_accuracy@2": 0.9427312775330396,
+      "board_accuracy@3": 0.973568281938326,
+      "board_accuracy@5": 0.973568281938326,
+      "board_accuracy@10": 1.0,
+      "evaluation": {
+        "dataset": "chessbase_india",
+        "split": "test",
+        "mode": "strict",
+        "data_complete": true,
+        "expected_samples": 227,
+        "labelled_samples": 227,
+        "available_samples": 227,
+        "missing_images": 0,
+        "structural_issues": []
+      }
+    },
+    "madd_chess_club": {
+      "leaked": true
+    }
+  },
+  "summary": {
+    "static": {
+      "n_datasets": 0,
+      "expected_datasets": 9,
+      "complete": false
+    },
+    "video_frames": {
+      "n_datasets": 4,
+      "expected_datasets": 6,
+      "complete": false,
+      "n_boards_total": 8999,
+      "macro_board_accuracy": 0.5648072763301318,
+      "macro_per_square_accuracy": 0.9805294903248291,
+      "macro_mean_wrong_squares": 1.2461126192109377
+    }
+  }
+}

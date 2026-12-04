@@ -17,6 +17,8 @@ import pytest
 from camera_chess.chessqueries.core import NUM_PIECES, Board
 from camera_chess.chessqueries.data.slcc import SLCC
 
+pytestmark = pytest.mark.data
+
 # --- Frozen release identity (SLCC v1) -------------------------------------
 # The manifest is reconstructed from the release, so its bytes can change (serializer, fingerprints) while the
 # data doesn't. Pin the upstream release manifest it was built from, and the fields that define the benchmark.

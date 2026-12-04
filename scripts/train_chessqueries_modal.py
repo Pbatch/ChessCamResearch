@@ -28,6 +28,7 @@ Resume a stopped run from its last checkpoint with the same run name and setting
 """
 
 import json
+import tomllib
 from dataclasses import asdict
 from datetime import UTC, datetime
 from pathlib import Path
@@ -38,29 +39,42 @@ from loguru import logger
 
 app = modal.App("chessqueries-training")
 volume = modal.Volume.from_name("chessqueries-training", create_if_missing=True)
-# Versions match the local uv environment (.python-version and uv.lock); tests/test_modal_training.py checks them
-PYTHON_VERSION = "3.13"
-TRAINING_PACKAGES = (
-    "torch==2.15.0",
-    "torchcodec==0.17.0",
-    "torchvision==0.29.2",
-    "timm==1.0.30",
-    "pytorch-lightning==2.6.6",
-    "torchmetrics==1.9.0",
-    "safetensors==0.8.0",
-    "wandb==0.22.3",
-    "numpy==2.5.4",
-    "pillow==13.0.0",
-    "tqdm==4.70.1",
-    "requests==2.34.2",
-    "pydantic==2.14.2",
-    "pydantic-settings==2.16.2",
-    "python-dotenv==1.2.4",
-    "loguru==0.7.3",
+REPO_ROOT = Path(__file__).resolve().parents[1]
+TRAINING_PACKAGE_NAMES = (
+    "torch",
+    "torchcodec",
+    "torchvision",
+    "timm",
+    "pytorch-lightning",
+    "torchmetrics",
+    "safetensors",
+    "wandb",
+    "numpy",
+    "pillow",
+    "tqdm",
+    "requests",
+    "pydantic",
+    "pydantic-settings",
+    "python-dotenv",
+    "loguru",
     # Only for the Digitizer, Fenit and Samryan loaders
-    "chess==1.11.2",
-    "opencv-python==4.11.0.86",
+    "chess",
+    "opencv-python",
 )
+
+
+def _read_local_environment() -> tuple[str, tuple[str, ...]]:
+    """Read Python and package pins from .python-version and uv.lock so Modal matches local uv."""
+    py_file = REPO_ROOT / ".python-version"
+    lock_file = REPO_ROOT / "uv.lock"
+    if not py_file.is_file() or not lock_file.is_file():
+        return "3.13", ()
+    py_version = py_file.read_text().strip()
+    locked = {pkg["name"]: pkg["version"] for pkg in tomllib.loads(lock_file.read_text())["package"]}
+    return py_version, tuple(f"{name}=={locked[name]}" for name in TRAINING_PACKAGE_NAMES)
+
+
+PYTHON_VERSION, TRAINING_PACKAGES = _read_local_environment()
 image = (
     modal.Image.debian_slim(python_version=PYTHON_VERSION)
     .apt_install("libgl1", "libglib2.0-0")  # for opencv-python
@@ -118,8 +132,9 @@ def main(
     init_weights: str | None = None,
     eval_datasets: str | None = None,
     gpu_augment: bool | None = None,
-    # Train on every split (no validation or test on the trained datasets)
-    all_splits: bool | None = None,
+    decoder_layers: int | None = None,
+    decoder_ff_mult: int | None = None,
+    fpn_fuse: bool | None = None,
     # Distil from these weights on the volume, e.g. /runs/dinov3-s-448-yunker-ft-all-v10/last.safetensors
     distill_from: str | None = None,
     distill_weight: float | None = None,
@@ -148,7 +163,9 @@ def main(
         "init_weights": init_weights,
         "eval_datasets": eval_datasets,
         "gpu_augment": gpu_augment,
-        "all_splits": all_splits,
+        "decoder_layers": decoder_layers,
+        "decoder_ff_mult": decoder_ff_mult,
+        "fpn_fuse": fpn_fuse,
         "distill_from": distill_from,
         "distill_weight": distill_weight,
         "distill_temperature": distill_temperature,

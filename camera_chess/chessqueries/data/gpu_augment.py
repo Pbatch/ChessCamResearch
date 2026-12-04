@@ -13,6 +13,8 @@ jitter, black fill), with two deliberate differences: one bilinear resample inst
 
 from __future__ import annotations
 
+import functools
+
 import torch
 from torch import nn
 from torch.nn import functional as F
@@ -27,17 +29,69 @@ JITTER = 0.2  # brightness, contrast and saturation factors are drawn from [1 - 
 GRAY = (0.299, 0.587, 0.114)
 
 
-def square_uint8(resolution: int) -> transforms.Resize:
+class _SquareUint8:
+    """Worker-side transform for GPU augmentation: resize to square uint8, skipping when already exact."""
+
+    def __init__(self, resolution: int) -> None:
+        self.resolution = resolution
+        self.resize = transforms.Resize((resolution, resolution), antialias=True)
+
+    def __call__(self, img: torch.Tensor) -> torch.Tensor:
+        if img.shape[-2] == self.resolution and img.shape[-1] == self.resolution:
+            return img
+        return self.resize(img)
+
+
+def square_uint8(resolution: int) -> _SquareUint8:
     """Worker-side transform for GPU augmentation: a plain (stretching) resize, kept uint8"""
-    return transforms.Resize((resolution, resolution), antialias=True)
+    return _SquareUint8(resolution)
+
+
+@functools.lru_cache(maxsize=16)
+def _centre_matrices(
+    width: int, height: int, dtype: torch.dtype, device: torch.device
+) -> tuple[torch.Tensor, torch.Tensor]:
+    cx, cy = (width - 1) / 2, (height - 1) / 2
+    to_centre = torch.tensor([[1, 0, -cx], [0, 1, -cy], [0, 0, 1]], dtype=dtype, device=device)
+    back = torch.tensor([[1, 0, cx], [0, 1, cy], [0, 0, 1]], dtype=dtype, device=device)
+    return to_centre, back
 
 
 def _about_centre(m: torch.Tensor, width: int, height: int) -> torch.Tensor:
     """Conjugate (B, 3, 3) transforms so they act about the image centre"""
-    cx, cy = (width - 1) / 2, (height - 1) / 2
-    to_centre = torch.tensor([[1, 0, -cx], [0, 1, -cy], [0, 0, 1]], dtype=m.dtype, device=m.device)
-    back = torch.tensor([[1, 0, cx], [0, 1, cy], [0, 0, 1]], dtype=m.dtype, device=m.device)
+    to_centre, back = _centre_matrices(width, height, m.dtype, m.device)
     return back @ m @ to_centre
+
+
+@functools.lru_cache(maxsize=16)
+def _homography_constants(
+    width: int, height: int, perspective: float, device: torch.device
+) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
+    eye = torch.eye(3, device=device)
+    reach = torch.tensor([perspective * (width // 2), perspective * (height // 2)], device=device)
+    corners = torch.tensor(
+        [[0, 0], [width - 1, 0], [width - 1, height - 1], [0, height - 1]],
+        dtype=torch.float32,
+        device=device,
+    )
+    inward = torch.tensor([[1, 1], [-1, 1], [-1, -1], [1, -1]], dtype=torch.float32, device=device)
+    size = torch.tensor([width, height], dtype=torch.float32, device=device)
+    return eye, reach, corners, inward, size
+
+
+@functools.lru_cache(maxsize=16)
+def _output_grid(height: int, width: int, device: torch.device) -> torch.Tensor:
+    ys, xs = torch.meshgrid(
+        torch.arange(height, device=device, dtype=torch.float32),
+        torch.arange(width, device=device, dtype=torch.float32),
+        indexing="ij",
+    )
+    return torch.stack([xs, ys, torch.ones_like(xs)], dim=-1).reshape(1, -1, 3)  # (1, H*W, 3)
+
+
+@functools.lru_cache(maxsize=8)
+def _gray_weights(device: torch.device) -> torch.Tensor:
+    return torch.tensor(GRAY, device=device).view(1, 3, 1, 1)
 
 
 def _homography(src: torch.Tensor, dst: torch.Tensor) -> torch.Tensor:
@@ -56,8 +110,10 @@ def _homography(src: torch.Tensor, dst: torch.Tensor) -> torch.Tensor:
 
 def sample_homographies(batch: int, width: int, height: int, preset: Augment, device) -> torch.Tensor:
     """(B, 3, 3) forward maps, input pixel -> output pixel: rotation, then perspective, then affine"""
+    device = torch.device(device)
     params = _GEOMETRIC_PRESETS[preset]
-    eye = torch.eye(3, device=device).expand(batch, 3, 3)
+    eye_1, reach, corners_1, inward, size = _homography_constants(width, height, params["perspective"], device)
+    eye = eye_1.expand(batch, 3, 3)
 
     def chance(p: float) -> torch.Tensor:
         return (torch.rand(batch, device=device) < p)[:, None, None]
@@ -71,20 +127,14 @@ def sample_homographies(batch: int, width: int, height: int, preset: Augment, de
     rotation = torch.where(chance(ROTATION_P), _about_centre(rotation, width, height), eye)
 
     # Perspective: each corner pulled inwards by up to distortion * half the side, as torchvision draws it
-    reach = torch.tensor([params["perspective"] * (width // 2), params["perspective"] * (height // 2)], device=device)
-    corners = torch.tensor(
-        [[0, 0], [width - 1, 0], [width - 1, height - 1], [0, height - 1]],
-        dtype=torch.float32,
-        device=device,
-    ).expand(batch, 4, 2)
-    inward = torch.tensor([[1, 1], [-1, 1], [-1, -1], [1, -1]], dtype=torch.float32, device=device)
+    corners = corners_1.expand(batch, 4, 2)
     moved = corners + inward * torch.rand(batch, 4, 2, device=device) * reach
     perspective = torch.where(chance(PERSPECTIVE_P), _homography(corners, moved), eye)
 
     # Affine: shift by up to TRANSLATE of each side, scale within the preset's range, always applied
     low, high = params["scale"]
     scale = low + torch.rand(batch, device=device) * (high - low)
-    shift = (torch.rand(batch, 2, device=device) * 2 - 1) * TRANSLATE * torch.tensor([width, height], device=device)
+    shift = (torch.rand(batch, 2, device=device) * 2 - 1) * TRANSLATE * size
     affine = torch.zeros(batch, 3, 3, device=device)
     affine[:, 0, 0], affine[:, 1, 1], affine[:, 2, 2] = scale, scale, 1
     affine = _about_centre(affine, width, height)
@@ -96,12 +146,7 @@ def sample_homographies(batch: int, width: int, height: int, preset: Augment, de
 def warp(images: torch.Tensor, homographies: torch.Tensor) -> torch.Tensor:
     """Apply forward pixel maps to (B, C, H, W) images; pixels from outside the image are black"""
     batch, _, height, width = images.shape
-    ys, xs = torch.meshgrid(
-        torch.arange(height, device=images.device, dtype=torch.float32),
-        torch.arange(width, device=images.device, dtype=torch.float32),
-        indexing="ij",
-    )
-    out = torch.stack([xs, ys, torch.ones_like(xs)], dim=-1).reshape(1, -1, 3)  # (1, H*W, 3)
+    out = _output_grid(height, width, images.device)
     # Each output pixel samples the input where the inverse map sends it
     src = out @ torch.linalg.inv(homographies).transpose(1, 2)
     src = src[..., :2] / src[..., 2:].clamp_min(1e-8)
@@ -118,7 +163,7 @@ def warp(images: torch.Tensor, homographies: torch.Tensor) -> torch.Tensor:
 def colour_jitter(images: torch.Tensor) -> torch.Tensor:
     """torchvision's brightness/contrast/saturation jitter on (B, 3, H, W) images in [0, 1]"""
     batch = images.shape[0]
-    gray_weights = torch.tensor(GRAY, device=images.device).view(1, 3, 1, 1)
+    gray_weights = _gray_weights(images.device)
 
     def factor() -> torch.Tensor:
         return 1 - JITTER + torch.rand(batch, 1, 1, 1, device=images.device) * 2 * JITTER
@@ -150,10 +195,12 @@ class GpuAugment(nn.Module):
 
     @torch.no_grad()
     def forward(self, images: torch.Tensor, train: bool) -> torch.Tensor:
-        x = images.float() / 255
+        if self.mean.device != images.device:
+            self.to(images.device)
+        x = images.float() * (1.0 / 255.0)
         if train and self.augment in _GEOMETRIC_PRESETS:
             batch, _, height, width = x.shape
             x = warp(x, sample_homographies(batch, width, height, self.augment, x.device))
         if train and self.augment is not Augment.NONE:
             x = colour_jitter(x)
-        return (x - self.mean.to(x.device)) / self.std.to(x.device)
+        return (x - self.mean) / self.std

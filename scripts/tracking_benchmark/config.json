@@ -1,0 +1,36 @@
+{
+  "description": "Multi-channel video-level benchmark (Record mode + Play mode) across all 6 ChessCam video datasets, evaluated on the held-out test split with @chesscam/recorder's default tracker settings.",
+  "channels": [
+    "yunker",
+    "chessflow",
+    "anna_cramling",
+    "charlotte_chess",
+    "chessbase_india",
+    "madd_chess_club"
+  ],
+  "exclude": [
+    "yunker/Br8Y3kCJRCs"
+  ],
+  "exclude_note": "Br8Y3kCJRCs had moves taken back. Videos marked unusable: true in data/video_config.yaml (e.g. yunker/KxBHi8hM110) are also excluded automatically.",
+  "takeback_plies": {
+    "anna_cramling/nZZ5_4acw2Q": [
+      48
+    ],
+    "anna_cramling/ubmcXisQ7d0": [
+      8
+    ],
+    "yunker/49M5y31RQKs": [
+      99
+    ],
+    "yunker/UTRCkV0zOJ4": [
+      8
+    ]
+  },
+  "fps": 4,
+  "lead_in_s": 3,
+  "play_min_gap_s": 5,
+  "max_edits_per_game": 10,
+  "misread": {
+    "still_gap_s": 1.5
+  }
+}

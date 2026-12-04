@@ -27,6 +27,8 @@
                     color: var(--text); cursor: pointer; font: inherit; }
   .toolbar button.selected { border-color: currentColor; }
   .toolbar #unusable.selected { color: var(--unusable); }
+  .toolbar #target { color: var(--board); border-color: currentColor; }
+  .toolbar #target.overlay { color: var(--overlay); }
   .toolbar .status { color: var(--muted); margin-left: auto; }
   .stage { position: relative; align-self: flex-start; max-width: 100%; max-height: calc(100vh - 140px); }
   video { display: block; max-width: 100%; max-height: calc(100vh - 140px); }
@@ -43,6 +45,7 @@
   <div class="toolbar">
     <button id="play">Play <kbd>space</kbd></button>
     <button id="unusable">Unusable <kbd>u</kbd></button>
+    <button id="target" hidden>Drawing 3D <kbd>t</kbd></button>
     <button id="next">Next video <kbd>e</kbd></button>
     <span class="status" id="status"></span>
   </div>
@@ -55,7 +58,7 @@
     <span id="time">0:00</span>
   </div>
   <div class="help">
-    Drag on the video to draw the 3D board box (orange). It saves at once. The 2D box (blue) is the script's, shown read-only.
+    <span id="help-box">Drag on the video to draw the 3D board box (orange). It saves at once. The 2D box (blue) is the script's, shown read-only.</span>
     <kbd>←</kbd>/<kbd>→</kbd> seek 5 s, <kbd>p</kbd> previous video, <kbd>u</kbd> marks or unmarks the video as unusable.
   </div>
 </main>
@@ -69,6 +72,10 @@ let videos = [];
 let index = 0;
 // The box being dragged, in video pixels
 let drag = null;
+// The box a drag draws: "roi" (3D), or with the server's --overlay also "overlay_roi" (2D)
+let target = "roi";
+let overlayAllowed = false;
+const BOX_NAMES = { roi: "3D", overlay_roi: "2D" };
 
 const color = (name = "--board") => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const formatTime = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
@@ -103,7 +110,10 @@ const draw = () => {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   const v = videos[index];
   // The 2D box comes from a script and is shown read-only, so you can check it
-  const boxes = [[v?.overlay_roi, "--overlay", "2D"], [drag ?? v?.roi, "--board", "3D"]];
+  const boxes = [
+    [target === "overlay_roi" ? drag ?? v?.overlay_roi : v?.overlay_roi, "--overlay", "2D"],
+    [target === "roi" ? drag ?? v?.roi : v?.roi, "--board", "3D"],
+  ];
   for (const [box, name, label] of boxes) {
     if (!box) continue;
     ctx.strokeStyle = ctx.fillStyle = color(name);
@@ -166,12 +176,20 @@ canvas.addEventListener("pointerup", async () => {
     return;
   }
   const v = videos[index];
-  v.roi = box;
+  v[target] = box;
   draw();
   renderList();
-  const response = await save({ dataset: v.dataset, roi: box });
-  status.textContent = response.ok ? "Saved 3D box" : "Save failed";
+  const response = await save({ dataset: v.dataset, [target]: box });
+  status.textContent = response.ok ? `Saved ${BOX_NAMES[target]} box` : "Save failed";
 });
+
+const toggleTarget = () => {
+  if (!overlayAllowed) return;
+  target = target === "roi" ? "overlay_roi" : "roi";
+  const button = document.getElementById("target");
+  button.firstChild.textContent = `Drawing ${BOX_NAMES[target]} `;
+  button.classList.toggle("overlay", target === "overlay_roi");
+}
 
 video.addEventListener("loadedmetadata", () => {
   seek.max = video.duration;
@@ -197,18 +215,30 @@ document.addEventListener("keydown", (event) => {
   else if (event.key === "ArrowRight") video.currentTime += 5;
   else if (event.key === "ArrowLeft") video.currentTime -= 5;
   else if (event.key === "u") toggleUnusable();
+  else if (event.key === "t") toggleTarget();
   else if (event.key === "e") open(index + 1);
   else if (event.key === "p") open(index - 1);
 });
 
-// Unlabelled first, so what still needs drawing is at the top, and unusable videos last. Sorted on load only, so the list doesn't jump while
-// drawing; reloading sorts it again.
-const boxes = (v) => v.unusable ? 2 : v.roi ? 1 : 0;
+// What still needs drawing first: no 3D box but a 2D one found, then a 3D box without a 2D one, then neither box,
+// then unusable videos, and last both boxes. Sorted on load only, so the list doesn't jump while drawing; reloading
+// sorts it again.
+const rank = (v) => v.unusable ? 3 : !v.roi ? (v.overlay_roi ? 0 : 2) : v.overlay_roi ? 4 : 1;
+
+document.getElementById("target").onclick = toggleTarget;
+fetch("/api/settings").then((r) => r.json()).then((settings) => {
+  overlayAllowed = settings.overlay;
+  document.getElementById("target").hidden = !overlayAllowed;
+  if (overlayAllowed) {
+    document.getElementById("help-box").textContent =
+      "Drag on the video to draw the box chosen with t: the 3D board (orange) or the 2D overlay (blue). It saves at once.";
+  }
+});
 
 fetch("/api/videos").then((r) => r.json()).then((list) => {
-  // A stable sort keeps the server's order within each count
-  videos = list.sort((a, b) => boxes(a) - boxes(b));
-  const first = videos.findIndex((v) => !v.unusable && !v.roi);
+  // A stable sort keeps the server's order within each group
+  videos = list.sort((a, b) => rank(a) - rank(b));
+  const first = videos.findIndex((v) => rank(v) < 3);
   open(first === -1 ? 0 : first);
 });
 </script>

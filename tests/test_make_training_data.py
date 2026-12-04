@@ -10,13 +10,13 @@ from camera_chess.videos.make_training_data import (
     BEFORE,
     CLASSES,
     LEAD_OUT,
-    OFFSET,
     PER_POSITION,
     crop,
     crop_box,
     frame_times,
     labels,
     positions,
+    snap_times,
 )
 
 GAME = {"moves": ["e2e4", "e7e5", "g1f3"], "times": [10.0, 20.0, 21.0]}
@@ -33,9 +33,9 @@ def test_positions_run_from_move_to_move():
     out = positions(GAME)
     assert [board.board_fen() for board, _, _ in out][-1] == "rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R"
     assert [(start, end) for _, start, end in out] == [
-        pytest.approx((10 + OFFSET, 20 + OFFSET)),
-        pytest.approx((20 + OFFSET, 21 + OFFSET)),
-        pytest.approx((21 + OFFSET, 21 + OFFSET + LEAD_OUT)),
+        pytest.approx((10.0, 20.0)),
+        pytest.approx((20.0, 21.0)),
+        pytest.approx((21.0, 21.0 + LEAD_OUT)),
     ]
 
 
@@ -47,9 +47,9 @@ def test_frame_times_keep_clear_of_moves():
     # After e7e5 the position stands 1s, too short once the windows around moves are cut
     assert set(by_ply) == {1, 3}
     assert len(by_ply[1]) == PER_POSITION
-    assert all(10 + OFFSET + AFTER < t < 20 + OFFSET - BEFORE for t in by_ply[1])
+    assert all(10.0 + AFTER < t < 20.0 - BEFORE for t in by_ply[1])
     # The last position has no move after it, so runs to LEAD_OUT
-    assert all(21 + OFFSET + AFTER < t < 21 + OFFSET + LEAD_OUT for t in by_ply[3])
+    assert all(21.0 + AFTER < t < 21.0 + LEAD_OUT for t in by_ply[3])
 
 
 def test_frame_times_are_capped_per_video(monkeypatch):
@@ -140,7 +140,7 @@ def test_each_crop_is_hashed_as_crop_yunker_hashes_it(dataset, monkeypatch, tmp_
 
             return Batch()
 
-    monkeypatch.setattr(make_training_data, "load_game", lambda d: GAME)
+    monkeypatch.setattr(make_training_data, "load_game", lambda d: {"moves": ["e2e4"], "times": [10.0]})
     monkeypatch.setattr(make_training_data.decord, "VideoReader", Reader)
     monkeypatch.setattr(make_training_data, "video_path", lambda d: tmp_path / "x.mp4")
     (tmp_path / "images" / "train").mkdir(parents=True)
@@ -152,6 +152,56 @@ def test_each_crop_is_hashed_as_crop_yunker_hashes_it(dataset, monkeypatch, tmp_
         # crop_yunker crops the BGR frame OpenCV reads
         bgr = script.crop(frame[..., ::-1], [0, 0, 8, 8], [0, 0, 1, 1])
         assert a["crop_hash"] == script.dhash(bgr)
+
+
+def test_neighbor_position_better_match_is_dropped(monkeypatch):
+    # 5 positions (15 frames); one frame in position 2 still shows position 1 (prev fits +2 squares better)
+    game = {"moves": ["e2e4", "e7e5", "g1f3", "b8c6", "f1b5"], "times": [10.0, 20.0, 30.0, 40.0, 50.0]}
+    fps = 4
+    probs = np.zeros((300, 64, len(CLASSES)), np.float32)
+    stood = positions(game)
+    for board, start, end in stood:
+        lo, hi = max(0, round(start * fps)), min(len(probs), round(end * fps) + 1)
+        probs[lo:hi, np.arange(64), labels(board)] = 1.0
+
+    # Corrupt one chosen frame of position 2 (after e7e5) to read position 1 (after e2e4) instead
+    chosen = frame_times(game)
+    lagged_t = next(t for b, t in chosen if b.ply() == 2)
+    lagged_idx = make_training_data.frame_index(lagged_t, fps, len(probs))
+    probs[lagged_idx] = 0.0
+    probs[lagged_idx, np.arange(64), labels(stood[0][0])] = 1.0
+
+    monkeypatch.setattr(make_training_data, "load_config", lambda d: {"roi": [0, 0, 8, 8], "overlay_roi": [0, 0, 1, 1]})
+    monkeypatch.setattr(make_training_data, "load_probs", lambda d: (probs, {"fps": fps, "roi": [0, 0, 8, 8]}))
+    monkeypatch.setattr(make_training_data, "load_game", lambda d: game)
+
+    kept, note = make_training_data.choose("yunker/x")
+    assert note == "1 dropped"
+    assert len(kept) == len(chosen) - 1
+    assert all(t != lagged_t for _, t, *_ in kept)
+
+
+def test_snap_times_snaps_transitions_and_falls_back_to_video_median():
+    game = {"moves": ["e2e4", "e7e5", "g1f3", "b8c6"], "times": [10.0, 20.0, 30.0, 40.0]}
+    fps = 4
+    # True transitions are at 9.5s (-0.5s), 19.5s (-0.5s), 30.75s (+0.75s), and move 4 is occluded (all empty)
+    true_times = [9.5, 19.5, 30.75, 40.0]
+    probs = np.zeros((220, 64, len(CLASSES)), np.float32)
+    board = chess.Board()
+    probs[: round(true_times[0] * fps), np.arange(64), labels(board)] = 1.0
+    for i, move in enumerate(game["moves"]):
+        board.push_uci(move)
+        lo = round(true_times[i] * fps)
+        hi = round(true_times[i + 1] * fps) if i + 1 < len(true_times) else len(probs)
+        if i == 3:
+            # Occluded move 4: model reads empty board
+            probs[lo:hi, :, 0] = 1.0
+        else:
+            probs[lo:hi, np.arange(64), labels(board)] = 1.0
+
+    snapped = snap_times(game, probs, fps)
+    # Moves 1-3 snap directly; move 4 falls back to overlay_time (40.0) + video median (-0.5) = 39.5
+    assert snapped == pytest.approx([9.5, 19.5, 30.75, 39.5])
 
 
 # White's pawn takes the rook on g8 and promotes; Black's knight then takes the new piece
@@ -172,7 +222,7 @@ def test_a_pawn_left_on_the_board_is_labelled_as_the_pawn_until_its_square_chang
     # The promotion is the true move, but a white pawn stood on g8 until the knight took it
     board, start, end = out[8]
     assert piece_on(board, "g8") == "P"
-    assert (start, end) == (pytest.approx(26 + OFFSET), pytest.approx(40 + OFFSET))
+    assert (start, end) == (pytest.approx(26.0), pytest.approx(40.0))
     assert piece_on(out[9][0], "g8") == "n"
 
 
@@ -180,13 +230,13 @@ def test_a_pawn_swapped_later_splits_its_position_at_the_swap():
     out = positions({**PROMOTION, "pawns_left": {8: 30.0}})
     assert len(out) == len(PROMOTION["moves"]) + 1
     assert [(piece_on(board, "g8"), start, end) for board, start, end in out[8:10]] == [
-        ("P", pytest.approx(26 + OFFSET), 30.0),
-        ("Q", 30.0, pytest.approx(40 + OFFSET)),
+        ("P", pytest.approx(26.0), 30.0),
+        ("Q", 30.0, pytest.approx(40.0)),
     ]
     # Frames keep clear of the hand making the swap, as of a move
     chosen = [(piece_on(board, "g8"), t) for board, t in frame_times({**PROMOTION, "pawns_left": {8: 30.0}})]
     assert all(t < 30.0 - BEFORE for symbol, t in chosen if symbol == "P")
-    assert all(30.0 + AFTER < t < 40 + OFFSET - BEFORE for symbol, t in chosen if symbol == "Q")
+    assert all(30.0 + AFTER < t < 40.0 - BEFORE for symbol, t in chosen if symbol == "Q")
 
 
 def test_add_keeps_the_other_datasets_and_redoes_these(tmp_path, monkeypatch):
