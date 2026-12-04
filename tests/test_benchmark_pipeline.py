@@ -111,7 +111,6 @@ def test_render_hf_card_leaked_and_markers(tmp_path):
             {
                 "model_id": "m1",
                 "label": "Model v3",
-                "setting": {"temperature": 2.5, "evidenceWeight": 1.75},
                 "record": {
                     "overall": {
                         "games": 78,

@@ -1,14 +1,12 @@
 """Unified multi-channel video-level benchmark (Record mode + Play mode).
 
 Auto-discovers validation and test games from data/hf_<channel>/games/{validation,test}.jsonl across
-all 6 video channels, excludes unusable/takeback games, tunes tracker settings on the validation
-split, and evaluates Record mode (BeamTracker) and Play mode (PlayTracker) on the held-out test
-split. Writes canonical JSON per model to benchmarks/video/<model_id>.json.
+all 6 video channels, excludes unusable/takeback games, and evaluates Record mode (BeamTracker) and
+Play mode (PlayTracker) on the held-out test split with @chesscam/recorder's default settings. Writes canonical JSON per model to benchmarks/video/<model_id>.json.
 
 Usage:
     uv run python -m scripts.tracking_benchmark.run --model chessq-chesscam-mnv4m-320-v3
     uv run python -m scripts.tracking_benchmark.run --model chessq-lite-v6 --generate-missing
-    uv run python -m scripts.tracking_benchmark.run --model chessq-chesscam-mnv4m-320-v3 --no-val-tune
 """
 
 from __future__ import annotations
@@ -106,26 +104,26 @@ def probs_stem(video_model: str, fps: float) -> str:
     return base if fps == 4 else f"{base}_{fps:g}fps"
 
 
-def sweep_grid(sweep_cfg: dict[str, Any]) -> list[dict[str, float]]:
-    return [
-        {"temperature": t, "evidenceWeight": round(r * t, 2)}
-        for t in sweep_cfg["temperatures"]
-        for r in sweep_cfg["evidence_weight_ratios"]
-    ]
-
-
 def _run_replay_chunk(
     config: dict[str, Any],
     games: list[GameSpec],
     probs: str,
     settings: list[dict[str, float]],
     mode: str,
-    speed: int = 1,
 ) -> list[list[dict[str, Any]]]:
+    takebacks = config.get("takeback_plies", {})
     job = {
         "mode": mode,
-        "speed": speed,
-        "games": [{"channel": g.channel, "name": g.name, "dir": str(g.dir), "probs": probs} for g in games],
+        "games": [
+            {
+                "channel": g.channel,
+                "name": g.name,
+                "dir": str(g.dir),
+                "probs": probs,
+                "skipPlies": takebacks.get(g.dataset_key, []),
+            }
+            for g in games
+        ],
         "fps": config["fps"],
         "leadIn": config["lead_in_s"],
         "playMinGap": config.get("play_min_gap_s", 5),
@@ -146,13 +144,12 @@ def run_replay_grid(
     settings: list[dict[str, float]],
     mode: str,
     *,
-    speed: int = 1,
     jobs: int = 1,
 ) -> list[list[dict[str, Any]]]:
     """Run all ``settings`` over ``games`` by parallelizing across game chunks (1 game in RAM per worker)."""
     n_workers = max(1, min(jobs, len(games)))
     if n_workers == 1:
-        return _run_replay_chunk(config, games, probs, settings, mode, speed)
+        return _run_replay_chunk(config, games, probs, settings, mode)
     chunks = [games[i::n_workers] for i in range(n_workers)]
     with ThreadPoolExecutor(n_workers) as pool:
         chunk_results = list(
@@ -163,7 +160,6 @@ def run_replay_grid(
                 [probs] * n_workers,
                 [settings] * n_workers,
                 [mode] * n_workers,
-                [speed] * n_workers,
             )
         )
     merged: list[list[dict[str, Any]]] = [[] for _ in settings]
@@ -179,10 +175,9 @@ def run_replay(
     probs: str,
     setting: dict[str, float],
     mode: str,
-    speed: int = 1,
     jobs: int = 1,
 ) -> list[dict[str, Any]]:
-    return run_replay_grid(config, games, probs, [setting], mode, speed=speed, jobs=jobs)[0]
+    return run_replay_grid(config, games, probs, [setting], mode, jobs=jobs)[0]
 
 
 def summarise_record(games: list[dict[str, Any]], cap: int) -> dict[str, Any]:
@@ -320,97 +315,34 @@ def _ensure_probs(games: list[GameSpec], video_model: str, fps: float, generate_
     return probs
 
 
-def tune_on_val(
-    config: dict[str, Any],
-    val_games: list[GameSpec],
-    probs: str,
-    jobs: int,
-) -> tuple[dict[str, float], list[dict[str, Any]]]:
-    grid = sweep_grid(config["sweep"])
-    cap = config["sweep"]["max_edits_per_game"]
-    scored = run_replay_grid(config, val_games, probs, grid, mode="record", speed=1, jobs=jobs)
-    sweep = [{**s, **summarise_record(g, cap)} for s, g in zip(grid, scored)]
-    best_i = min(
-        range(len(grid)),
-        key=lambda i: (
-            sweep[i]["capped_corrections"],
-            sweep[i]["corrections"],
-            -sweep[i]["perfect_games"],
-            grid[i]["temperature"],
-        ),
-    )
-    return grid[best_i], sweep
-
-
 def evaluate_video_model(
     *,
     model_id: str,
     label: str,
     video_model: str,
     channels: list[str] | None = None,
-    val_tune: bool = False,
-    fixed_setting: dict[str, float] | None = None,
     generate_missing: bool = False,
     jobs: int = os.cpu_count() or 4,
     out_dir: Path = VIDEO_OUT_DIR,
 ) -> dict[str, Any]:
     config = load_config()
     fps = config["fps"]
-    cap = config["sweep"]["max_edits_per_game"]
+    cap = config["max_edits_per_game"]
 
     test_games = discover_games(config, "test", channels=channels)
     if not test_games:
         raise SystemExit("No test games discovered.")
 
-    val_tuning_info: dict[str, Any]
-    if fixed_setting is not None:
-        setting = fixed_setting
-        val_tuning_info = {"source": "fixed_cli", "setting": setting}
-        probs = _ensure_probs(test_games, video_model, fps, generate_missing)
-    elif val_tune:
-        val_games = discover_games(config, "validation", channels=channels)
-        probs = _ensure_probs(val_games + test_games, video_model, fps, generate_missing)
-        logger.info(f"[{model_id}] Tuning tracker settings on {len(val_games)} validation games...")
-        setting, sweep = tune_on_val(config, val_games, probs, jobs)
-        val_tuning_info = {
-            "source": "validation_sweep",
-            "val_games": len(val_games),
-            "val_manifest_sha256": _manifest_sha256(val_games),
-            "best_setting": setting,
-            "best_val_summary": next(
-                s
-                for s in sweep
-                if s["temperature"] == setting["temperature"] and s["evidenceWeight"] == setting["evidenceWeight"]
-            ),
-        }
-        logger.info(f"[{model_id}] Val-tuned setting: {setting}")
-    else:
-        setting = {}
-        val_tuning_info = {"source": "recorder_default"}
-        probs = _ensure_probs(test_games, video_model, fps, generate_missing)
+    probs = _ensure_probs(test_games, video_model, fps, generate_missing)
 
-    record_speeds: list[int] = config.get("record_speeds", [1, 2, 4])
-    record_by_speed: dict[str, dict[str, Any]] = {}
-    for speed in record_speeds:
-        logger.info(f"[{model_id}] Evaluating Record/Upload mode ({speed}x) on {len(test_games)} test games...")
-        rec_games = run_replay(config, test_games, probs, setting, mode="record", speed=speed, jobs=jobs)
-        record_by_speed[f"{speed}x"] = {
-            "speed": speed,
-            "effective_fps": fps / speed,
-            "overall": summarise_record(rec_games, cap),
-            "per_channel": {ch: summarise_record(rows, cap) for ch, rows in _group_by_channel(rec_games).items()},
-            "per_game": rec_games,
-        }
-    record_1x = record_by_speed["1x"]
-    record_overall = record_1x["overall"]
-    record_by_ch = record_1x["per_channel"]
-    record_games = record_1x["per_game"]
+    logger.info(f"[{model_id}] Evaluating Record/Upload mode on {len(test_games)} test games...")
+    record_games = run_replay(config, test_games, probs, {}, mode="record", jobs=jobs)
+    record_overall = summarise_record(record_games, cap)
+    record_by_ch = {ch: summarise_record(rows, cap) for ch, rows in _group_by_channel(record_games).items()}
     misread = compute_misread(config, test_games, probs)
 
     logger.info(f"[{model_id}] Evaluating Play mode on {len(test_games)} test games ({len(test_games) * 2} sides)...")
-    # PlayTracker has its own tuned evidenceWeight (0.4); keep @chesscam/recorder's defaults unless fixed_setting was passed
-    play_setting = fixed_setting if fixed_setting is not None else {}
-    play_sides = run_replay(config, test_games, probs, play_setting, mode="play", jobs=jobs)
+    play_sides = run_replay(config, test_games, probs, {}, mode="play", jobs=jobs)
     play_overall = summarise_play(play_sides)
     play_by_ch = {ch: summarise_play(rows) for ch, rows in _group_by_channel(play_sides).items()}
     # Strip verbose per-move delay arrays from persisted per-side records
@@ -426,13 +358,10 @@ def evaluate_video_model(
         "channels": sorted({g.channel for g in test_games}),
         "test_manifest_sha256": _manifest_sha256(test_games),
         "probs_sha256": _probs_sha256(test_games, probs),
-        "setting": setting,
-        "val_tuning": val_tuning_info,
         "record": {
             "overall": record_overall,
             "per_channel": record_by_ch,
             "misread": misread,
-            "by_speed": record_by_speed,
             "per_game": record_games,
         },
         "play": {
@@ -465,12 +394,6 @@ def main() -> None:
     p.add_argument("--label", help="Display label for ad-hoc runs")
     p.add_argument("--video-model", help="Video model name (<MODELS_ROOT>/<name>.onnx) for ad-hoc runs")
     p.add_argument("--channels", default=None, help="Comma-separated channel subset (default: all 6)")
-    p.add_argument(
-        "--val-tune",
-        action="store_true",
-        help="Sweep Record tracker settings on the validation split (default: @chesscam/recorder defaults)",
-    )
-    p.add_argument("--setting", default=None, help="Fixed 'temperature,evidenceWeight' (e.g. '3.0,2.5')")
     p.add_argument("--generate-missing", action="store_true", help="Run chesscam_model on games missing saved probs")
     p.add_argument("--jobs", type=int, default=os.cpu_count() or 4)
     p.add_argument("--out-dir", type=Path, default=VIDEO_OUT_DIR)
@@ -491,19 +414,12 @@ def main() -> None:
         label = args.label or model_id
         video_model = args.video_model
 
-    fixed = None
-    if args.setting:
-        t_str, ew_str = args.setting.split(",")
-        fixed = {"temperature": float(t_str), "evidenceWeight": float(ew_str)}
-
     channels = [c.strip() for c in args.channels.split(",") if c.strip()] if args.channels else None
     evaluate_video_model(
         model_id=model_id,
         label=label,
         video_model=video_model,
         channels=channels,
-        val_tune=args.val_tune,
-        fixed_setting=fixed,
         generate_missing=args.generate_missing,
         jobs=args.jobs,
         out_dir=args.out_dir,

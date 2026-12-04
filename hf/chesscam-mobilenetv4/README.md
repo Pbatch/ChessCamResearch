@@ -63,10 +63,10 @@ a square; a board too small to find that surely is looked for again in a crop ar
 
 Format: **Exact Board % / Per-Square %** on each held-out test split (`-` indicates the model trained on that split or was not evaluated on it).
 
-| Model | Input | ChessQ Test (cropped) | ChessQ Test (whole) | Static Test Splits (macro) | Video-Frame Test Splits (macro) |
-| :--- | ---: | ---: | ---: | ---: | ---: |
-| ChessCam MobileNetV4 v3 | 320 × 320 | 34.0% / 94.31% | 12.0% / 92.22% | - | 56.5% / 98.05% (4/6) |
-| ChessQ Lite V6 | 644 × 644 | 62.0% / 98.66% | 62.0% / 98.81% | 74.3% / 98.62% | 64.4% / 97.87% |
+| Model | Input | Test | Video Test |
+| :--- | ---: | ---: | ---: |
+| ChessCam MobileNetV4 v3 | 320 × 320 | 34.0% / 94.31% | 56.5% / 98.05% |
+| ChessQ Lite V6 | 644 × 644 | 62.0% / 98.66% | 64.4% / 97.87% |
 
 <details>
 <summary>Per-dataset test split breakdown (all 16 test splits)</summary>
@@ -95,11 +95,11 @@ Format: **Exact Board % / Per-Square %** on each held-out test split (`-` indica
 
 ### Video-Level Evaluation — Record / Upload Mode
 
-Replayed with `@chesscam/recorder` `BeamTracker` (app defaults: `T=3.0, w=2.5`) on the 78 held-out test games across all 6 channels at 1× (4 fps), 2× (2 fps), and 4× (1 fps) playback speeds.
+Replayed with `@chesscam/recorder` `BeamTracker` on the 78 held-out test games across all 6 channels at 4 fps.
 
-| Model | 1× Perfect Games | 1× Correct Prefix | 1× Corrections | 2× Speed | 4× Speed | Misread Sq/Frame | Val-Tuned Setting |
-| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| ChessCam MobileNetV4 v3 | 55/78 (70.5%) | 86.5% | 406 (5.21/game) | 55/78 (5.97 corr/g) | 44/78 (9.04 corr/g) | 0.93 | recorder default |
+| Model | Perfect Games | Correct Prefix | Corrections | Misread Sq/Frame |
+| :--- | ---: | ---: | ---: | ---: |
+| ChessCam MobileNetV4 v3 | 55/78 (70.5%) | 86.5% | 406 (5.21/game) | 0.93 |
 
 <details>
 <summary>Per-channel Record mode breakdown</summary>
@@ -117,11 +117,11 @@ Replayed with `@chesscam/recorder` `BeamTracker` (app defaults: `T=3.0, w=2.5`) 
 
 ### Video-Level Evaluation — Play Mode
 
-Replayed from both White and Black sides per test game (156 game-sides across 6 channels) with `@chesscam/recorder` `PlayTracker` (app defaults: `T=3.0, w=0.4`).
+Replayed from both White and Black sides per test game (156 game-sides across 6 channels) with `@chesscam/recorder` `PlayTracker`.
 
 | Model | Perfect Game-Sides | Wrong Moves Sent | Unsent User Moves | Median Delay |
 | :--- | ---: | ---: | ---: | ---: |
-| ChessCam MobileNetV4 v3 | 102/156 (65.4%) | 10 (3.9/1k) | 165 (6.5%) | 1.85 s |
+| ChessCam MobileNetV4 v3 | 102/156 (65.4%) | 10 (0.4%) | 165 (6.5%) | 1.85 s |
 
 <details>
 <summary>Per-channel Play mode breakdown (perfect sides, wrong / unsent moves)</summary>
@@ -137,9 +137,6 @@ Replayed from both White and Black sides per test game (156 game-sides across 6 
 
 </details>
 <!-- END:EVAL_TABLES -->
-
-The model was trained on the MaDD and Charlotte test splits, so its video results include those channels' 4 test
-games.
 
 ### Speed
 

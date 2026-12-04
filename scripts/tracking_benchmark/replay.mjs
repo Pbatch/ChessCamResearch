@@ -43,10 +43,10 @@ const scoreRecord = (predicted, truth, truthTimes) => {
   return { plies: truth.length, correctPrefix, editDistance, afterEnd: predicted.length - firstAfterEnd };
 };
 
-const scorePlay = (playResult, color, truth, truthTimes, minGap) => {
+const scorePlay = (playResult, color, truth, truthTimes, minGap, skipPlies = new Set()) => {
   const isUsers = (ply) => ((ply % 2 === 0) ? "white" : "black") === color;
   const isScorable = (ply) =>
-    isUsers(ply) && (ply === truth.length - 1 || (truthTimes[ply + 1] - truthTimes[ply]) >= minGap);
+    isUsers(ply) && !skipPlies.has(ply) && (ply === truth.length - 1 || (truthTimes[ply + 1] - truthTimes[ply]) >= minGap);
 
   const scorablePlies = new Set();
   for (let p = 0; p < truth.length; p++) {
@@ -56,12 +56,14 @@ const scorePlay = (playResult, color, truth, truthTimes, minGap) => {
   let rightScorable = 0;
   const delays = [];
   for (const send of playResult.sends) {
+    if (skipPlies.has(send.ply)) continue;
     if (send.accepted && send.san === truth[send.ply]) {
       if (scorablePlies.has(send.ply)) {
         rightScorable += 1;
         delays.push(Math.round((send.time - truthTimes[send.ply]) * 1000) / 1000);
       }
-    } else {
+    } else if (send.ply < truth.length) {
+      // A move sent after the game's last ply is not counted: players often keep moving pieces once it is over.
       wrongMoves += 1;
     }
   }
@@ -77,30 +79,16 @@ const scorePlay = (playResult, color, truth, truthTimes, minGap) => {
   };
 };
 
-const FRAME_SIZE = 64 * 13;
-
-const subsampleProbs = (probs, stride) => {
-  if (stride <= 1) return probs;
-  const totalFrames = Math.floor(probs.length / FRAME_SIZE);
-  const kept = Math.ceil(totalFrames / stride);
-  const out = new Float32Array(kept * FRAME_SIZE);
-  for (let i = 0, dst = 0; i < totalFrames; i += stride, dst += 1) {
-    out.set(probs.subarray(i * FRAME_SIZE, (i + 1) * FRAME_SIZE), dst * FRAME_SIZE);
-  }
-  return out;
-};
-
 const job = JSON.parse(fs.readFileSync(0, "utf8"));
 const mode = job.mode ?? "record";
-const speed = job.speed ?? 1;
 const playMinGap = job.playMinGap ?? 5;
 
 const results = job.settings.map(() => []);
-const effectiveFps = job.fps / speed;
 
 // Stream one game at a time so each worker holds only ~10 MB of decompressed probs in memory
 // and decompresses each .f32.gz once across all sweep settings.
-for (const { channel, name, dir, probs: probsStem } of job.games) {
+for (const { channel, name, dir, probs: probsStem, skipPlies: skipList } of job.games) {
+  const skipPlies = new Set(skipList ?? []);
   const meta = JSON.parse(fs.readFileSync(path.join(dir, `${probsStem}.json`), "utf8"));
   if (meta.fps !== job.fps) throw new Error(`${dir}: saved at ${meta.fps} fps, not ${job.fps}`);
   const buffer = zlib.gunzipSync(fs.readFileSync(path.join(dir, `${probsStem}.f32.gz`)));
@@ -113,13 +101,12 @@ for (const { channel, name, dir, probs: probsStem } of job.games) {
   const start = Math.max(0, game.times[0] - job.leadIn);
 
   if (mode === "record") {
-    const strided = subsampleProbs(rawProbs, speed);
     const until = (shown) => shown.length >= truth.length && shown[truth.length - 1].san === truth[truth.length - 1];
     for (let sIdx = 0; sIdx < job.settings.length; sIdx += 1) {
       const setting = job.settings[sIdx];
       const tracker = Object.keys(setting).length > 0 ? new BeamTracker(setting) : new BeamTracker();
-      const moves = replay(strided, effectiveFps, start, tracker, until);
-      results[sIdx].push({ channel: ch, game: gameName, model, speed, ...scoreRecord(moves, truth, game.times) });
+      const moves = replay(rawProbs, job.fps, start, tracker, until);
+      results[sIdx].push({ channel: ch, game: gameName, model, ...scoreRecord(moves, truth, game.times) });
     }
   } else if (mode === "play") {
     for (let sIdx = 0; sIdx < job.settings.length; sIdx += 1) {
@@ -133,7 +120,7 @@ for (const { channel, name, dir, probs: probsStem } of job.games) {
           start,
           tracker,
         });
-        results[sIdx].push({ channel: ch, game: gameName, model, ...scorePlay(playResult, color, truth, game.times, playMinGap) });
+        results[sIdx].push({ channel: ch, game: gameName, model, ...scorePlay(playResult, color, truth, game.times, playMinGap, skipPlies) });
       }
     }
   } else {

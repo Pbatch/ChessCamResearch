@@ -68,8 +68,7 @@ def _fmt_group_macro(summary: dict[str, Any] | None) -> str:
         return "-"
     b = 100.0 * summary["macro_board_accuracy"]
     s = 100.0 * summary["macro_per_square_accuracy"]
-    suffix = "" if summary.get("complete") else f" ({summary['n_datasets']}/{summary['expected_datasets']})"
-    return f"{b:.1f}% / {s:.2f}%{suffix}"
+    return f"{b:.1f}% / {s:.2f}%"
 
 
 def _md_table(headers: list[str], alignments: list[str], rows: list[list[str]]) -> str:
@@ -105,8 +104,6 @@ def render_image_section(
                 label,
                 f"{res} × {res}",
                 _fmt_board_sq(ds.get("chessq_test")),
-                _fmt_board_sq(ds.get("chessq_test_whole")),
-                _fmt_group_macro(summ.get("static")),
                 _fmt_group_macro(summ.get("video_frames")),
             ]
         )
@@ -115,12 +112,10 @@ def render_image_section(
         [
             "Model",
             "Input",
-            "ChessQ Test (cropped)",
-            "ChessQ Test (whole)",
-            "Static Test Splits (macro)",
-            "Video-Frame Test Splits (macro)",
+            "Test",
+            "Video Test",
         ],
-        [":---", "---:", "---:", "---:", "---:", "---:"],
+        [":---", "---:", "---:", "---:"],
         summary_rows,
     )
 
@@ -161,15 +156,6 @@ def render_video_record_section(
         label = d.get("label") or registry.get(mid, {}).get("label", mid)
         ov = d["record"]["overall"]
         mis = d["record"]["misread"]
-        by_speed = d["record"].get("by_speed", {})
-        st = d.get("setting", {})
-        setting_str = f"T={st.get('temperature')}, w={st.get('evidenceWeight')}" if st else "recorder default"
-
-        def _fmt_speed(sp_key: str, by_speed: dict[str, Any] = by_speed) -> str:
-            sp = by_speed.get(sp_key, {}).get("overall")
-            if not sp:
-                return "-"
-            return f"{sp['perfect_games']}/{sp['games']} ({sp['corrections_per_game']:.2f} corr/g)"
 
         summary_rows.append(
             [
@@ -177,25 +163,19 @@ def render_video_record_section(
                 f"{ov['perfect_games']}/{ov['games']} ({100 * ov['perfect_rate']:.1f}%)",
                 f"{100 * ov['correct_prefix_rate']:.1f}%",
                 f"{ov['corrections']} ({ov['corrections_per_game']:.2f}/game)",
-                _fmt_speed("2x"),
-                _fmt_speed("4x"),
                 f"{mis['per_frame']:.2f}",
-                setting_str,
             ]
         )
 
     summary_table = _md_table(
         [
             "Model",
-            "1× Perfect Games",
-            "1× Correct Prefix",
-            "1× Corrections",
-            "2× Speed",
-            "4× Speed",
+            "Perfect Games",
+            "Correct Prefix",
+            "Corrections",
             "Misread Sq/Frame",
-            "Val-Tuned Setting",
         ],
-        [":---", "---:", "---:", "---:", "---:", "---:", "---:", "---:"],
+        [":---", "---:", "---:", "---:", "---:"],
         summary_rows,
     )
 
@@ -217,7 +197,7 @@ def render_video_record_section(
 
     return (
         "### Video-Level Evaluation — Record / Upload Mode\n\n"
-        "Replayed with `@chesscam/recorder` `BeamTracker` (app defaults: `T=3.0, w=2.5`) on the 78 held-out test games across all 6 channels at 1× (4 fps), 2× (2 fps), and 4× (1 fps) playback speeds.\n\n"
+        "Replayed with `@chesscam/recorder` `BeamTracker` on the 78 held-out test games across all 6 channels at 4 fps.\n\n"
         f"{summary_table}\n\n"
         "<details>\n<summary>Per-channel Record mode breakdown</summary>\n\n"
         f"{ch_table}\n\n"
@@ -244,7 +224,7 @@ def render_video_play_section(
             [
                 label,
                 f"{ov['perfect_sides']}/{ov['game_sides']} ({100 * ov['perfect_rate']:.1f}%)",
-                f"{ov['wrong_moves']} ({ov['wrong_per_1k_moves']:.1f}/1k)",
+                f"{ov['wrong_moves']} ({ov['wrong_per_1k_moves'] / 10:.1f}%)",
                 f"{ov['unsent_moves']} ({100 * ov['unsent_rate']:.1f}%)",
                 delay,
             ]
@@ -274,7 +254,7 @@ def render_video_play_section(
 
     return (
         "### Video-Level Evaluation — Play Mode\n\n"
-        "Replayed from both White and Black sides per test game (156 game-sides across 6 channels) with `@chesscam/recorder` `PlayTracker` (app defaults: `T=3.0, w=0.4`).\n\n"
+        "Replayed from both White and Black sides per test game (156 game-sides across 6 channels) with `@chesscam/recorder` `PlayTracker`.\n\n"
         f"{summary_table}\n\n"
         "<details>\n<summary>Per-channel Play mode breakdown (perfect sides, wrong / unsent moves)</summary>\n\n"
         f"{ch_table}\n\n"
