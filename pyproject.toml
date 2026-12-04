@@ -9,8 +9,8 @@ dependencies = [
     # As hf/yunker-chess/crop_yunker.py pins it: other FFmpeg builds can decode other pixels, so other crop_hash values
     "av==19.0.2",
     "chess==1.11.2",
-    "eva-decord==0.6.1",
     "gdown==5.2.2",
+    "huggingface-hub==2.4.0",
     "loguru==0.7.3",
     "numpy==2.5.4",
     # torch.onnx.export needs it, even with dynamo=False
@@ -21,9 +21,7 @@ dependencies = [
     "orjson==3.13.0",
     "osfclient==0.0.5",
     "pillow==13.0.0",
-    "pydantic==2.14.2",
     "pydantic-settings==2.16.2",
-    "python-dotenv==1.2.4",
     "pytorch-lightning==2.6.6",
     "pyyaml==6.0.3",
     "requests==2.34.2",
@@ -31,7 +29,6 @@ dependencies = [
     "scipy==1.17.1",
     "timm==1.0.30",
     "torch==2.15.0",
-    "torchcodec==0.17.0",
     "torchvision==0.29.2",
     "tqdm==4.70.1",
 ]

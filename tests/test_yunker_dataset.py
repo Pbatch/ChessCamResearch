@@ -82,7 +82,7 @@ def test_joint_training_needs_some_val_split(monkeypatch):
 
 
 def test_training_imports_only_the_loaders_it_uses():
-    """The registry loads a dataset's module on first use, so training doesn't need cv2 or python-chess"""
+    """The registry loads a dataset's module on first use, so unused loaders (e.g. samryan, python-chess) stay unloaded"""
     import subprocess
     import sys
 
@@ -97,7 +97,7 @@ def test_training_imports_only_the_loaders_it_uses():
         "except Exception:\n"
         "    pass\n"
         "assert DatasetName.YUNKER in DATASET_REGISTRY\n"
-        "loaded = {m for m in ('cv2', 'chess') if m in sys.modules}\n"
+        "loaded = {m for m in ('chess', 'camera_chess.chessqueries.data.samryan') if m in sys.modules}\n"
         "assert not loaded, loaded\n"
     )
     subprocess.run([sys.executable, "-c", code], check=True)

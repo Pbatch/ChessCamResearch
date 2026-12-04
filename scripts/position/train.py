@@ -32,12 +32,13 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
+from camera_chess.chessqueries.core import PIECE_SYMBOLS
 from camera_chess.chessqueries.data.gpu_augment import colour_jitter, sample_homographies, warp
 from camera_chess.chessqueries.data.transforms import IMAGENET_MEAN, IMAGENET_STD, Augment
 from camera_chess.chessqueries.models.checkpoint import load_safetensors_model, read_safetensors_metadata
 from camera_chess.config import REPO_ROOT, get_config
 
-CL = ".PNBRQKpnbrqk"
+CL = PIECE_SYMBOLS
 BOARD = np.array([[0, 0], [8, 0], [8, 8], [0, 8]], dtype=np.float32)
 CENTRES = np.array([[(i % 8) + 0.5, (i // 8) + 0.5] for i in range(64)], dtype=np.float32)
 

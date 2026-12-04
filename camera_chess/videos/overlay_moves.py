@@ -40,12 +40,13 @@ import chess.pgn
 import numpy as np
 from loguru import logger
 
+from camera_chess.chessqueries.core import PIECE_SYMBOLS
 from camera_chess.config import get_config
 from camera_chess.videos import ffmpeg
 from camera_chess.videos.config import load_all, load_config, save_all, video_path
 
 # Output classes, with '.' for an empty square, in python-chess's piece order
-SYMBOLS = ".PNBRQKpnbrqk"
+SYMBOLS = PIECE_SYMBOLS
 # The label of a square read with less confidence than MIN_CONFIDENCE, e.g. under an arrow
 UNKNOWN = -1
 MIN_CONFIDENCE = 0.5

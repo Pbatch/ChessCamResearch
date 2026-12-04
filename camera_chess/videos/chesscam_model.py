@@ -1,12 +1,12 @@
 """Runs CameraChessWeb's model on a video's 3D board, as the app would, on TensorRT, and saves each frame's
 probabilities, so the app's move tracking can be replayed and scored offline.
 
-The model is the app's (chessq-chesscam-dinov3-448, from https://huggingface.co/PBatch23888/chesscam-mobilenetv4 at the
-commit the app pins), exported to ONNX by scripts/export_tensorrt.py in ChessQueries:
-  input `image`: (BATCH, 448, 448, 4) uint8 RGBA
+The default model is ``CHESSCAM_MODEL`` in ``camera_chess/config.py`` (currently ``chessq-mnv4-conv-m-320-v3``,
+from https://huggingface.co/PBatch23888/chesscam-mobilenetv4), exported to ONNX by ``scripts/export_tensorrt.py``:
+  input `image`: (BATCH, size, size, 4) uint8 RGBA (``size`` is read from the engine, 320 for v3)
   output `probs`: (N, 64, 13) float32, squares in FEN order (a8..h1), classes in CLASSES order
-Like the app, each frame is cropped to the video's `roi` (video_config.yaml) and squashed to 448 x 448 with an area
-resize, at the app's 4 detections per second of video.
+Like the app, each frame is cropped to the video's `roi` (video_config.yaml) and resized to the model's input size
+with an area resize, at the app's 4 detections per second of video.
 
 TensorRT runs it in FP16, except for the layers that overflow FP16 (see build_engine). On 48 frames from 3 videos it
 agrees with the PyTorch FP32 model on every square, with probabilities within 0.023, at about 5.6 ms a frame on an
@@ -33,6 +33,7 @@ import tensorrt as trt
 import torch
 from loguru import logger
 
+from camera_chess.chessqueries.core import PIECE_SYMBOLS
 from camera_chess.config import get_config
 from camera_chess.videos import ffmpeg
 from camera_chess.videos.config import load_config, video_path
@@ -45,10 +46,10 @@ def default_onnx_path(model=None):
     return get_config().MODELS_ROOT / f"{model or get_config().CHESSCAM_MODEL}.onnx"
 
 
-# The app's model's input size; another model's is read from its engine
-SIZE = 448
+# Default input size for the app's model (CHESSCAM_MODEL); ChessCamModel reads the actual size from its engine
+SIZE = 320
 # The app's classes, in the model's output order
-CLASSES = ".PNBRQKpnbrqk"
+CLASSES = PIECE_SYMBOLS
 # The app's detections per second of video, at normal playback speed
 FPS = 4
 # Frames per model run, fixed when the model is exported

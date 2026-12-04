@@ -11,10 +11,10 @@ from enum import Enum
 from pathlib import Path
 from typing import ClassVar
 
+import cv2
 import torch
 from loguru import logger
 from torch.utils.data import Dataset
-from torchcodec.decoders import decode_image
 
 from camera_chess.chessqueries.core import Board, Split
 
@@ -97,6 +97,21 @@ class DatasetCompleteness:
         }
 
 
+def decode_image_tensor(path: Path | str, *, rgb: bool = True) -> torch.Tensor:
+    """Decode an image file into a uint8 ``(C, H, W)`` RGB/unchanged tensor via OpenCV."""
+    flag = cv2.IMREAD_COLOR if rgb else cv2.IMREAD_UNCHANGED
+    img = cv2.imread(str(path), flag)
+    if img is None:
+        raise ValueError(f"Could not decode image: {path}")
+    if img.ndim == 2:
+        img = img[..., None]
+    elif img.shape[2] == 3:
+        img = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
+    elif img.shape[2] == 4:
+        img = cv2.cvtColor(img, cv2.COLOR_BGRA2RGBA)
+    return torch.from_numpy(img).permute(2, 0, 1)
+
+
 class BoardImageDataset(Dataset):
     """torch Dataset over `BoardSample`s. Returns ``(image[C,H,W] float,
     labels[64] long)``; the raw `BoardSample` is at ``ds.samples[i]``.
@@ -125,9 +140,9 @@ class BoardImageDataset(Dataset):
     def __getitem__(self, index: int):
         sample = self.samples[index]
         if self.uint8:
-            img = decode_image(sample.image_path, mode="RGB")
+            img = decode_image_tensor(sample.image_path, rgb=True)
         else:
-            img = decode_image(sample.image_path, mode="UNCHANGED").float()
+            img = decode_image_tensor(sample.image_path, rgb=False).float()
         if self.transform is not None:
             img = self.transform(img)
         return img, torch.tensor(sample.board.labels, dtype=torch.long)

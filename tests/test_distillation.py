@@ -26,11 +26,11 @@ def test_distill_loss_is_zero_for_a_matching_teacher_and_trains_the_student():
     lit = _lit().eval()  # eval so BatchNorm gives the student and its copy the same outputs
     lit._teacher.append(copy.deepcopy(lit.model).eval())
     x = torch.rand(2, 3, 64, 64)
-    assert float(lit._distill_loss(lit(x), x)) < 1e-6
+    assert lit._distill_loss(lit(x), x).item() < 1e-6
     weight = lit._teacher[0].get_parameter("head.weight")
     weight.data.add_(torch.randn_like(weight))
     loss = lit._distill_loss(lit(x), x)
-    assert float(loss) > 0
+    assert loss.item() > 0
     loss.backward()
     assert lit.model.get_parameter("head.weight").grad is not None
     assert all(p.grad is None for p in lit._teacher[0].parameters())
@@ -47,7 +47,7 @@ def test_a_larger_teacher_sees_the_full_batch_and_the_student_a_shrunk_one():
     x = torch.rand(2, 3, 128, 128)
     loss = lit._distill_loss(lit(x), x)
     assert sizes == [64, 128]
-    assert float(loss) >= 0
+    assert loss.item() >= 0
 
 
 def test_distill_loss_accepts_bfloat16_teacher():
@@ -57,7 +57,7 @@ def test_distill_loss_accepts_bfloat16_teacher():
     x = torch.rand(2, 3, 64, 64)
     loss = lit._distill_loss(lit(x), x)
     assert loss.dtype == torch.float32
-    assert torch.isfinite(loss) and float(loss) < 1e-2
+    assert torch.isfinite(loss) and loss.item() < 1e-2
 
 
 def test_attn_distill_loss_zero_for_matching_teacher_and_trains_student():
@@ -67,15 +67,15 @@ def test_attn_distill_loss_zero_for_matching_teacher_and_trains_student():
     x = torch.rand(2, 3, 64, 64)
     logits, weights = lit.model.forward_with_attention(x)
     logit_kl, attn_kl = lit._distill_with_attention(logits, weights, x)
-    assert float(logit_kl) < 1e-5
-    assert float(attn_kl) < 1e-5
+    assert logit_kl.item() < 1e-5
+    assert attn_kl.item() < 1e-5
 
     # Perturb teacher decoder so attention diverges; gradients flow to student decoder only
     p = lit._teacher[0].get_parameter("decoder.layers.3.multihead_attn.in_proj_weight")
     p.data.add_(torch.randn_like(p))
     logits, weights = lit.model.forward_with_attention(x)
     _, attn_kl = lit._distill_with_attention(logits, weights, x)
-    assert float(attn_kl) > 0
+    assert attn_kl.item() > 0
     attn_kl.backward()
     assert lit.model.get_parameter("decoder.layers.3.multihead_attn.in_proj_weight").grad is not None
     assert all(tp.grad is None for tp in lit._teacher[0].parameters())
@@ -91,4 +91,4 @@ def test_attn_distill_handles_larger_bfloat16_teacher():
     logits, weights = lit.model.forward_with_attention(lit._resize_for_student(x))
     logit_kl, attn_kl = lit._distill_with_attention(logits, weights, x)
     assert logit_kl.dtype == torch.float32 and attn_kl.dtype == torch.float32
-    assert torch.isfinite(logit_kl) and torch.isfinite(attn_kl) and float(attn_kl) >= 0
+    assert torch.isfinite(logit_kl) and torch.isfinite(attn_kl) and attn_kl.item() >= 0
