@@ -42,7 +42,6 @@ volume = modal.Volume.from_name("chessqueries-training", create_if_missing=True)
 REPO_ROOT = Path(__file__).resolve().parents[1]
 TRAINING_PACKAGE_NAMES = (
     "torch",
-    "torchcodec",
     "torchvision",
     "timm",
     "pytorch-lightning",
@@ -57,7 +56,7 @@ TRAINING_PACKAGE_NAMES = (
     "pydantic-settings",
     "python-dotenv",
     "loguru",
-    # Only for the Digitizer, Fenit and Samryan loaders
+    # Image decoding (opencv-python) and the Digitizer, Fenit and Samryan loaders
     "chess",
     "opencv-python",
 )

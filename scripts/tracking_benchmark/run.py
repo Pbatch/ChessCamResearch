@@ -29,6 +29,7 @@ import chess
 import numpy as np
 from loguru import logger
 
+from camera_chess.chessqueries.core import PIECE_SYMBOLS
 from camera_chess.config import REPO_ROOT, get_config
 from camera_chess.videos.config import is_unusable, load_all
 
@@ -36,7 +37,7 @@ HERE = Path(__file__).resolve().parent
 BENCHMARKS_DIR = REPO_ROOT / "benchmarks"
 MODELS_REGISTRY = BENCHMARKS_DIR / "models.json"
 VIDEO_OUT_DIR = BENCHMARKS_DIR / "video"
-CLASSES = ".PNBRQKpnbrqk"
+CLASSES = PIECE_SYMBOLS
 
 
 @dataclass(frozen=True)

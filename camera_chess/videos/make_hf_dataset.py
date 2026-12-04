@@ -34,9 +34,8 @@ from concurrent.futures import ProcessPoolExecutor
 from functools import cache
 from pathlib import Path
 
+import av
 import chess
-import cv2
-import decord
 from loguru import logger
 from PIL import Image
 
@@ -50,6 +49,7 @@ from camera_chess.videos.make_training_data import (
     frame_index,
     load_game,
     positions,
+    video_meta,
 )
 from camera_chess.videos.sources import VIDEO_SOURCES, VideoSource
 
@@ -60,9 +60,8 @@ SOURCE = SOURCES["yunker"]
 # The share of the trained-on frames held out for validation, by whole video
 VALIDATION = 0.1
 SPLITS = ("train", "validation", "test")
-# Processes the videos are decoded and the crops read in: each holds a batch of DECODE_BATCH frames at once
+# Processes the videos are decoded and the crops read in
 WORKERS = 8
-DECODE_BATCH = 32
 
 
 def parent(group):
@@ -81,19 +80,8 @@ def game_number(group):
 
 @cache
 def video_info(dataset):
-    """(frame count, frames a second, width, height) of the dataset's video, as decord reads it. OpenCV reads them from
-    the container about 10x faster than decord opens the video, and agreed with decord on all 806 Yunker videos; decord
-    is the fallback for a container that doesn't give the frame count."""
-    capture = cv2.VideoCapture(str(video_path(dataset)))
-    count = int(capture.get(cv2.CAP_PROP_FRAME_COUNT))
-    fps = capture.get(cv2.CAP_PROP_FPS)
-    width, height = int(capture.get(cv2.CAP_PROP_FRAME_WIDTH)), int(capture.get(cv2.CAP_PROP_FRAME_HEIGHT))
-    capture.release()
-    if count > 0 and fps > 0:
-        return count, fps, width, height
-    reader = decord.VideoReader(str(video_path(dataset)))
-    height, width = reader[0].shape[:2]
-    return len(reader), reader.get_avg_fps(), width, height
+    """(frame count, frames a second, width, height) of the dataset's video."""
+    return video_meta(video_path(dataset))
 
 
 def cut_starts(groups):
@@ -140,7 +128,7 @@ def benchmark_frames():
 
 
 def pool():
-    # Spawned, not forked, as decord's threads don't survive a fork
+    # Spawned, not forked, so FFmpeg's decoder threads start clean in each worker
     return ProcessPoolExecutor(WORKERS, mp_context=multiprocessing.get_context("spawn"))
 
 
@@ -172,12 +160,16 @@ def check_crops(annotations, crops_dir, config):
 def decoded_hashes(path, frames, box, overlay):
     """crop_yunker.dhash of the crop `box` ([x, y, width, height]) of each of the video's frames"""
     script = crop_script()
-    reader = decord.VideoReader(str(path))
-    out = []
-    for i in range(0, len(frames), DECODE_BATCH):
-        for frame in reader.get_batch(frames[i : i + DECODE_BATCH]).asnumpy():
-            out.append(script.dhash(script.crop(cv2.cvtColor(frame, cv2.COLOR_RGB2BGR), box, overlay)))
-    return out
+    wanted = sorted(set(frames))
+    by_index: dict[int, str] = {}
+    with av.open(str(path)) as container:
+        stream = container.streams.video[0]
+        stream.thread_type = "AUTO"
+        assert stream.average_rate is not None
+        fps = float(stream.average_rate)
+        for idx, frame in script.read_frames(container, wanted, fps):
+            by_index[idx] = script.dhash(script.crop(frame, box, overlay))
+    return [by_index[idx] for idx in frames]
 
 
 def crop_hashes(annotations, config):
@@ -229,7 +221,7 @@ def rows(annotations, config, hashes):
         group = a["group"]
         count, fps, _, _ = video_info(group)
         video_count, video_fps, width, height = video_info(parent(group))
-        # decord averages a clip's rate over the clip, so a cut clip's can be a little off its video's
+        # average_rate averages a clip's rate over the clip, so a cut clip's can be a little off its video's
         if abs(fps - video_fps) > 1e-3 * video_fps:
             raise ValueError(f"{group} is at {fps} frames a second, its video at {video_fps}")
         frame = starts[group] + frame_index(a["time"], fps, count)

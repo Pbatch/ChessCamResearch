@@ -11,9 +11,9 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import torch
-from torchcodec.decoders import decode_image
 
 from camera_chess.chessqueries.core import Board
+from camera_chess.chessqueries.data.base import decode_image_tensor
 from camera_chess.chessqueries.data.transforms import build_transform
 from camera_chess.chessqueries.models.base import BoardRecognizer
 
@@ -87,4 +87,4 @@ class Predictor:
 
     def _load(self, path: Path) -> torch.Tensor:
         # RGB mode drops alpha and expands grayscale: uploads are not dataset images.
-        return self._transform(decode_image(path, mode="RGB").float())
+        return self._transform(decode_image_tensor(path, rgb=True).float())

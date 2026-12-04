@@ -98,4 +98,5 @@ class Piece(IntEnum):
 
 
 NUM_PIECES = len(Piece)  # 13
+PIECE_SYMBOLS = "".join(p.symbol for p in Piece)  # ".PNBRQKpnbrqk"
 _SYMBOL_TO_PIECE = {p.symbol: p for p in Piece}

@@ -31,8 +31,8 @@ import torch
 from loguru import logger
 from torch import nn
 from torch.nn import functional as F
-from torchcodec.decoders import decode_image
 
+from camera_chess.chessqueries.data.base import decode_image_tensor
 from camera_chess.chessqueries.models.browser import RGBANormalize, bake_pos_embed
 from camera_chess.chessqueries.models.checkpoint import load_safetensors_model, read_safetensors_metadata
 
@@ -75,7 +75,7 @@ def store_weights_fp16(path: Path) -> None:
 
 def load_rgba(path: str, resolution: int) -> torch.Tensor:
     """(1, R, R, 4) float32 RGBA, square-resized like the browser's canvas drawImage."""
-    rgb = decode_image(path, mode="RGB").float()
+    rgb = decode_image_tensor(path, rgb=True).float()
     rgb = F.interpolate(
         rgb[None],
         size=(resolution, resolution),

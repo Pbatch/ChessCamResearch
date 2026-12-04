@@ -32,31 +32,8 @@ class Schedule(str, Enum):
 
 # save_hyperparameters() pickles these str-enums into checkpoints; torch>=2.6
 # loads with weights_only=True by default and rejects any non-allowlisted
-# global, so checkpoints written since the enum refactors fail to load without
-# this. Plain-data enums, safe to unpickle by construction. Some checkpoints
-# predate module moves, so map those serialized paths to the current classes.
-LEGACY_HEAD_TYPE_PATH = "chessqueries.models.query_net.HeadType"
-LEGACY_SCHEDULE_PATH = "chessqueries.train.baseline_recipes.Schedule"
-# Before the package moved under camera_chess
-LEGACY_TOP_LEVEL_PATHS = [
-    (Augment, "chessqueries.data.transforms.Augment"),
-    (DatasetName, "chessqueries.data.base.DatasetName"),
-    (HeadType, "chessqueries.models.chessqueries_model.HeadType"),
-    (Normalization, "chessqueries.data.transforms.Normalization"),
-    (Schedule, "chessqueries.train.lit.Schedule"),
-]
-torch.serialization.add_safe_globals(
-    [
-        Augment,
-        DatasetName,
-        HeadType,
-        (HeadType, LEGACY_HEAD_TYPE_PATH),
-        Normalization,
-        Schedule,
-        (Schedule, LEGACY_SCHEDULE_PATH),
-        *LEGACY_TOP_LEVEL_PATHS,
-    ]
-)
+# global, so checkpoints fail to load without registering them.
+torch.serialization.add_safe_globals([Augment, DatasetName, HeadType, Normalization, Schedule])
 
 NUM_CLASSES = NUM_PIECES
 EMPTY_CLASS = int(Piece.EMPTY)

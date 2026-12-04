@@ -40,19 +40,19 @@ import shutil
 from functools import cache
 from pathlib import Path
 
+import av
 import chess
 import cv2
-import decord
 import numpy as np
 from loguru import logger
-from PIL import Image
 
+from camera_chess.chessqueries.core import PIECE_SYMBOLS
 from camera_chess.config import REPO_ROOT, get_config
 from camera_chess.videos.config import load_config, usable, video_path
 from camera_chess.videos.overlay_moves import read_pawns_left
 
 # The app model's classes, in the order chesscam_probs holds them
-CLASSES = ".PNBRQKpnbrqk"
+CLASSES = PIECE_SYMBOLS
 # Seconds either side of an overlay move time to search for the 3D board transition in chesscam_probs
 SNAP_WINDOW = 3.0
 # Max seconds a snapped move may differ from the video's median offset before falling back to the median
@@ -280,16 +280,43 @@ def choose(dataset, checked=True):
     return kept, f"{dropped} dropped" if checked else "labels not checked"
 
 
+def video_meta(path: Path) -> tuple[int, float, int, int]:
+    """(frame count, frames a second, width, height) of a video via PyAV."""
+    with av.open(str(path)) as container:
+        stream = container.streams.video[0]
+        assert stream.average_rate is not None
+        fps = float(stream.average_rate)
+        width, height = stream.codec_context.width, stream.codec_context.height
+        count = stream.frames
+        if count <= 0:
+            count = sum(1 for p in container.demux(stream) if p.dts is not None)
+        return count, fps, width, height
+
+
+def read_video_frames(path: Path, indices: list[int]) -> list[np.ndarray]:
+    """BGR frames at `indices` from `path`, decoded with crop_yunker's PyAV reader."""
+    script = crop_script()
+    wanted = sorted(set(indices))
+    by_index: dict[int, np.ndarray] = {}
+    with av.open(str(path)) as container:
+        stream = container.streams.video[0]
+        stream.thread_type = "AUTO"
+        assert stream.average_rate is not None
+        fps = float(stream.average_rate)
+        for idx, frame in script.read_frames(container, wanted, fps):
+            by_index[idx] = frame
+    return [by_index[idx] for idx in indices]
+
+
 def make(dataset, out_dir, checked=True):
     """The dataset's annotations, with its crops written to out_dir, or [] if its labels look wrong (see choose)"""
     kept, note = choose(dataset, checked)
     if not kept:
         return []
     config = load_config(dataset)
-    reader = decord.VideoReader(str(video_path(dataset)))
-    fps = reader.get_avg_fps()
-    frames = reader.get_batch([frame_index(t, fps, len(reader)) for _, t, *_ in kept]).asnumpy()
-    height, width = frames.shape[1:3]
+    path = video_path(dataset)
+    count, fps, width, height = video_meta(path)
+    frames = read_video_frames(path, [frame_index(t, fps, count) for _, t, *_ in kept])
     box = crop_box(config["roi"], width, height)
     x, y, w, h = config["roi"]
     name = dataset.replace("/", "_")
@@ -297,7 +324,7 @@ def make(dataset, out_dir, checked=True):
     for (board, t, agreement, ply, since_move, until_move), frame in zip(kept, frames):
         image = f"images/train/{name}_{round(t * 100):06d}.jpg"
         cropped = crop(frame, box, config["overlay_roi"])
-        Image.fromarray(cropped).save(out_dir / image, quality=JPEG_QUALITY)
+        cv2.imwrite(str(out_dir / image), cropped, [cv2.IMWRITE_JPEG_QUALITY, JPEG_QUALITY])
         annotations.append(
             {
                 "image": image,
@@ -312,7 +339,7 @@ def make(dataset, out_dir, checked=True):
                 "until_move": until_move,
                 "model_agreement": agreement,
                 # Of the crop before JPEG, as crop_yunker.py hashes the crops it makes
-                "crop_hash": crop_script().dhash(cv2.cvtColor(cropped, cv2.COLOR_RGB2BGR)),
+                "crop_hash": crop_script().dhash(cropped),
             }
         )
     logger.info(f"{dataset}: {len(annotations)} frames from {len(load_game(dataset)['moves'])} moves ({note})")
