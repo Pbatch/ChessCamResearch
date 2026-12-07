@@ -190,7 +190,7 @@ class JointDataModule(pl.LightningDataModule):
             ds = get_dataset(name)
             if Split.TRAIN not in ds.splits:
                 raise ValueError(f"{name.value} lacks a TRAIN split; cannot join-train on it.")
-            has_val = Split.VAL in ds.splits and ds.expected_samples.get(Split.VAL, 1) > 0
+            has_val = Split.VAL in ds.splits and getattr(ds, "expected_samples", {}).get(Split.VAL, 1) > 0
             # Test splits are strictly held out and never loaded during training.
             if self.gpu_augment is not None:
                 tf = square_uint8(self.resolution)
