@@ -8,7 +8,7 @@ import math
 import re
 from dataclasses import dataclass
 from enum import Enum
-from typing import Any
+from typing import Any, Literal, overload
 
 import timm
 import torch
@@ -237,18 +237,30 @@ class ChessQueriesModel(BoardRecognizer):
         h, _ = self.decoder(q, memory)  # (B, 64, dim)
         return self.norm(h)  # (B, 64, dim)
 
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
-        return self.head(self.features(x))  # (B, 64, 13)
+    @overload
+    def forward(self, x: torch.Tensor, *, return_attention: Literal[False] = False) -> torch.Tensor: ...
 
-    def forward_with_attention(self, x: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
-        """Logits and where each square looked: the last decoder layer's cross-attention weights,
-        averaged over heads, (B, 64, tokens) with the encoder's prefix tokens first"""
+    @overload
+    def forward(self, x: torch.Tensor, *, return_attention: Literal[True]) -> tuple[torch.Tensor, torch.Tensor]: ...
+
+    def forward(
+        self, x: torch.Tensor, *, return_attention: bool = False
+    ) -> torch.Tensor | tuple[torch.Tensor, torch.Tensor]:
+        if not return_attention:
+            return self.head(self.features(x))  # (B, 64, 13)
         if self.head_type is not HeadType.QUERY:
             raise ValueError("Only the query head has attention weights")
         q = self.queries(x.shape[0])
         h, weights = self.decoder(q, self.encode(x), need_weights=True)
         assert weights is not None
         return self.head(self.norm(h)), weights
+
+    def forward_with_attention(self, x: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+        """Logits and where each square looked: the last decoder layer's cross-attention weights,
+        averaged over heads, (B, 64, tokens) with the encoder's prefix tokens first.
+
+        Routes through ``__call__`` so ``model.compile()`` compiles this path too."""
+        return self(x, return_attention=True)
 
     def forward_aux(self, x: torch.Tensor) -> dict[str, torch.Tensor]:
         """Main + auxiliary logits (training only). Main is the same tensor

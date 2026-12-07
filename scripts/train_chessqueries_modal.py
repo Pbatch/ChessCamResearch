@@ -90,7 +90,7 @@ with image.imports():
 
 @app.cls(
     image=image,
-    gpu="H100",
+    gpu="RTX-PRO-6000",
     cpu=8,
     memory=16384,
     timeout=86400,
@@ -122,12 +122,12 @@ def main(
     precision: str | None = None,
     resolution: int | None = None,
     encoder: str | None = None,
-    datasets: str | None = None,
     learning_rate: float | None = None,
     encoder_learning_rate: float | None = None,
     warmup_epochs: int | None = None,
     unfreeze_epoch: int | None = None,
     seed: int | None = None,
+    workers: int | None = None,
     init_weights: str | None = None,
     eval_datasets: str | None = None,
     gpu_augment: bool | None = None,
@@ -136,14 +136,18 @@ def main(
     fpn_fuse: bool | None = None,
     # Distil from these weights on the volume, e.g. /runs/dinov3-s-448-yunker-ft-all-v10/last.safetensors
     distill_from: str | None = None,
+    # Pre-computed teacher cache on the volume (auto-built once from distill_from if missing)
+    teacher_cache: str | None = None,
     distill_weight: float | None = None,
     distill_temperature: float | None = None,
     attn_distill_weight: float | None = None,
+    dataset_balance_alpha: float | None = None,
     wandb_project: str | None = None,
     wandb_entity: str | None = None,
     evaluate_only: bool = False,
-    # Any Modal GPU type, e.g. A100-80GB
-    gpu: str = "H100",
+    # Any Modal GPU type, e.g. RTX-PRO-6000, H100, A100-80GB
+    gpu: str = "RTX-PRO-6000",
+    cpu: int = 8,
 ) -> None:
     settings: dict[str, Any] = {
         "epochs": epochs,
@@ -153,12 +157,12 @@ def main(
         "precision": precision,
         "resolution": resolution,
         "encoder": encoder,
-        "datasets": datasets,
         "learning_rate": learning_rate,
         "encoder_learning_rate": encoder_learning_rate,
         "warmup_epochs": warmup_epochs,
         "unfreeze_epoch": unfreeze_epoch,
         "seed": seed,
+        "workers": workers,
         "init_weights": init_weights,
         "eval_datasets": eval_datasets,
         "gpu_augment": gpu_augment,
@@ -166,9 +170,11 @@ def main(
         "decoder_ff_mult": decoder_ff_mult,
         "fpn_fuse": fpn_fuse,
         "distill_from": distill_from,
+        "teacher_cache": teacher_cache,
         "distill_weight": distill_weight,
         "distill_temperature": distill_temperature,
         "attn_distill_weight": attn_distill_weight,
+        "dataset_balance_alpha": dataset_balance_alpha,
         "wandb_project": wandb_project,
         "wandb_entity": wandb_entity,
     }
@@ -181,7 +187,7 @@ def main(
     submission_dir = Path("data/modal-runs")
     submission_dir.mkdir(parents=True, exist_ok=True)
     # app.cls is typed as returning the plain class; at runtime it is a modal.Cls
-    trainer = ModalChessQueriesTrainer.with_options(gpu=gpu)()  # ty: ignore[unresolved-attribute]
+    trainer = ModalChessQueriesTrainer.with_options(gpu=gpu, cpu=cpu)()  # ty: ignore[unresolved-attribute]
     call = (trainer.evaluate if evaluate_only else trainer.train).spawn(config)
     dashboard_url = app.get_dashboard_url()
     logger.info(f"Submitted training run: {run_name}")
@@ -194,6 +200,7 @@ def main(
         "dashboard_url": dashboard_url,
         "mode": "evaluate" if evaluate_only else "train",
         "gpu": gpu,
+        "cpu": cpu,
         **config,
     }
     submission_path = submission_dir / f"{call.object_id}.json"

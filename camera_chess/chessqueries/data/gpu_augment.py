@@ -181,6 +181,39 @@ def colour_jitter(images: torch.Tensor) -> torch.Tensor:
     return images
 
 
+def rescale_homographies(
+    homographies: torch.Tensor,
+    src_size: tuple[int, int],
+    dst_size: tuple[int, int],
+) -> torch.Tensor:
+    """Conjugate pixel-space homographies from ``src_size`` (W, H) to ``dst_size`` (W, H) for ``align_corners=True``."""
+    src_w, src_h = src_size
+    dst_w, dst_h = dst_size
+    sx = (dst_w - 1) / (src_w - 1)
+    sy = (dst_h - 1) / (src_h - 1)
+    h = homographies.clone()
+    # H_dst = S @ H_src @ S^{-1}, where S = diag(sx, sy, 1)
+    h[:, 0, 1] *= sx / sy
+    h[:, 0, 2] *= sx
+    h[:, 1, 0] *= sy / sx
+    h[:, 1, 2] *= sy
+    h[:, 2, 0] /= sx
+    h[:, 2, 1] /= sy
+    return h
+
+
+def warp_attention(
+    attn: torch.Tensor,
+    homographies: torch.Tensor,
+    image_size: tuple[int, int],
+) -> torch.Tensor:
+    """Warp normalised (B, Q, S, S) spatial attention maps with the batch's image homographies and renormalise."""
+    _, _, height, width = attn.shape
+    h_attn = rescale_homographies(homographies, image_size, (width, height))
+    warped = warp(attn.float(), h_attn).clamp_min(1e-7)
+    return warped / warped.sum(dim=(-2, -1), keepdim=True)
+
+
 class GpuAugment(nn.Module):
     """uint8 (B, 3, H, W) batches -> augmented (when training) and ImageNet-normalised float32"""
 
@@ -194,13 +227,19 @@ class GpuAugment(nn.Module):
         self.register_buffer("std", torch.tensor(IMAGENET_STD).view(1, 3, 1, 1), persistent=False)
 
     @torch.no_grad()
-    def forward(self, images: torch.Tensor, train: bool) -> torch.Tensor:
+    def forward_with_homography(self, images: torch.Tensor, train: bool) -> tuple[torch.Tensor, torch.Tensor | None]:
         if self.mean.device != images.device:
             self.to(images.device)
         x = images.float() * (1.0 / 255.0)
+        homographies: torch.Tensor | None = None
         if train and self.augment in _GEOMETRIC_PRESETS:
             batch, _, height, width = x.shape
-            x = warp(x, sample_homographies(batch, width, height, self.augment, x.device))
+            homographies = sample_homographies(batch, width, height, self.augment, x.device)
+            x = warp(x, homographies)
         if train and self.augment is not Augment.NONE:
             x = colour_jitter(x)
-        return (x - self.mean) / self.std
+        return (x - self.mean) / self.std, homographies
+
+    @torch.no_grad()
+    def forward(self, images: torch.Tensor, train: bool) -> torch.Tensor:
+        return self.forward_with_homography(images, train)[0]

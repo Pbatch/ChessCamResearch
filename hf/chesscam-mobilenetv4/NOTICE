@@ -1,5 +1,5 @@
-MobileNetV4 encoder (chesscam-mobilenetv4-320-v3-fp16.tflite,
-chesscam-mobilenetv4-320-v3-fp32.safetensors):
+MobileNetV4 encoder (chesscam-mobilenetv4-320-v4-cal-fp16.tflite,
+chesscam-mobilenetv4-320-v4-cal-fp32.safetensors):
 The encoder starts from the timm library's
 mobilenetv4_conv_medium.e250_r384_in12k_ft_in1k weights, Apache License 2.0,
 https://huggingface.co/timm/mobilenetv4_conv_medium.e250_r384_in12k_ft_in1k.

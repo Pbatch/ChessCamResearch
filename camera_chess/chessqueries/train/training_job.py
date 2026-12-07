@@ -39,8 +39,28 @@ from camera_chess.chessqueries.models.checkpoint import (
 )
 from camera_chess.chessqueries.models.chessqueries_model import ChessQueriesModel, HeadType, encoder_stride
 from camera_chess.chessqueries.train.lit import JointDataModule, LitChessQueriesModel, Schedule
+from camera_chess.chessqueries.train.teacher_cache import (
+    build_teacher_cache,
+    cache_is_complete,
+    student_attention_grid_size,
+)
 from camera_chess.chessqueries.train.training_logging import create_wandb_logger
 from camera_chess.config import get_config
+from camera_chess.videos.sources import VIDEO_SOURCES
+
+ALL_TRAIN_DATASETS: tuple[DatasetName, ...] = (
+    DatasetName.CHESSRED,
+    DatasetName.CHESSCOG,
+    DatasetName.CHESSCAM,
+    DatasetName.SLCC,
+    DatasetName.SYNTHETIC,
+    DatasetName.CVCHESS,
+    DatasetName.DIGITIZER,
+    DatasetName.FENIT,
+    DatasetName.SAMRYAN,
+    *(DatasetName(s.name) for s in VIDEO_SOURCES.values()),
+)
+DEFAULT_DATASETS = ",".join(d.value for d in ALL_TRAIN_DATASETS)
 
 Precision = Literal["32-true", "16-mixed", "bf16-mixed"]
 PRECISIONS = set(get_args(Precision))
@@ -77,34 +97,33 @@ RESUME_FIXED = (
 
 @dataclass(frozen=True, slots=True)
 class TrainingConfig:
-    """Defaults train DINOv3 ViT-S/16 at 448px, the browser model's size, on ChessReD, ChessCog,
-    ChessCam, SLCC, our synthetic renders and the Yunker crops. The rest is the paper recipe (tuned for DINOv2 ViT-L/14 at 644px), except the batch:
-    the paper's 6 leaves an A100-80GB mostly idle, so it is 16 here, with the paper's learning
-    rates (given for batch 6) scaled by the square root of the batch ratio."""
+    """Defaults train the v4 Stage 1 recipe: MobileNetV4-Conv-M at 320px with FPN fusion and
+    half-FFN decoder (ab2) + differential LR (3e-4 encoder / 1e-3 decoder, unfreeze at epoch 2,
+    ab4) on all 12 datasets, with logit + spatial attention distillation."""
 
     dataset: str
     run_name: str
-    epochs: int = 45
-    batch_size: int = 16
-    lr_scaling: LrScaling = LrScaling.SQRT
+    epochs: int = 30
+    batch_size: int = 64
+    lr_scaling: LrScaling = LrScaling.NONE
     resume_checkpoint: str = ""
     precision: Precision = "bf16-mixed"
-    resolution: int = 448
-    encoder: str = "vit_small_patch16_dinov3.lvd1689m"
-    datasets: str = "chessred,chesscog,chesscam,slcc,synthetic,yunker"
-    learning_rate: float = 1.4e-4
-    encoder_learning_rate: float = 1.4e-5
+    resolution: int = 320
+    encoder: str = "mobilenetv4_conv_medium.e250_r384_in12k_ft_in1k"
+    datasets: str = DEFAULT_DATASETS
+    learning_rate: float = 1e-3
+    encoder_learning_rate: float = 3e-4
     weight_decay: float = 0.05
     warmup_epochs: int = 3
-    unfreeze_epoch: int = 5
+    unfreeze_epoch: int = 2
     lr_floor: float = 0.001
     augment: Augment = Augment.GEOMETRIC_MILD
     # Augment on the GPU per batch; loader workers on CPU then only decode and resize
     gpu_augment: bool = True
     head_type: HeadType = HeadType.QUERY
     decoder_layers: int = 4
-    decoder_ff_mult: int = 4
-    fpn_fuse: bool = False
+    decoder_ff_mult: int = 2
+    fpn_fuse: bool = True
     seed: int = 1
     workers: int = 8
     # Start from released weights (a .safetensors on the volume) instead of DINOv2 alone
@@ -112,9 +131,13 @@ class TrainingConfig:
     # Distil from released weights (a .safetensors on the volume, at the run's resolution or larger): the student
     # also learns the teacher's per-square probabilities on every training image, as it is augmented
     distill_from: str = ""
+    # Pre-computed teacher cache directory on the volume (auto-built once from distill_from if missing)
+    teacher_cache: str = ""
     distill_weight: float = 1.0
     distill_temperature: float = 2.0
-    attn_distill_weight: float = 0.0
+    attn_distill_weight: float = 1.0
+    # Temperature-balanced dataset sampling: 1.0 = uniform per image, 0.5 = sqrt-balanced, 0.0 = equal per dataset
+    dataset_balance_alpha: float = 1.0
     # Test splits the last weights are scored on after training
     eval_datasets: str = "chesscam,chessred,chesscog,slcc"
     wandb_project: str = "chessqueries"
@@ -140,10 +163,16 @@ class TrainingConfig:
             raise ValueError("Learning rates must be positive and finite")
         if not 0 <= self.unfreeze_epoch < self.epochs:
             raise ValueError("The encoder must unfreeze before the last epoch")
-        self.sources()
+        if set(self.sources()) != set(ALL_TRAIN_DATASETS):
+            missing = [d.value for d in ALL_TRAIN_DATASETS if d not in set(self.sources())]
+            raise ValueError(f"Stage 1 must train on all datasets (missing: {missing})")
         self.eval_sources()
         if self.distill_weight < 0 or self.distill_temperature <= 0 or self.attn_distill_weight < 0:
             raise ValueError("Use non-negative distillation weights and a positive temperature")
+        if not 0.0 <= self.dataset_balance_alpha <= 1.0:
+            raise ValueError("dataset_balance_alpha must be in [0, 1]")
+        if self.teacher_cache and self.attn_distill_weight > 0 and not self.gpu_augment:
+            raise ValueError("teacher_cache with attention distillation requires gpu_augment=True")
 
     def sources(self) -> tuple[DatasetName, ...]:
         return tuple(DatasetName(name.strip()) for name in self.datasets.split(",") if name.strip())
@@ -354,14 +383,51 @@ class ChessQueriesTrainingJob:
             self.check_resume(checkpoint, output)
         # A resumed run takes its weights from the checkpoint instead
         weights = self.init_weights_path() if checkpoint is None else None
-        teacher, load_resolution = self.teacher() or (None, config.resolution)
+        use_cache = bool(config.teacher_cache)
+        teacher, load_resolution = (
+            (None, config.resolution) if use_cache else (self.teacher() or (None, config.resolution))
+        )
         output.mkdir(parents=True, exist_ok=checkpoint is not None)
         (output / "config.json").write_text(json.dumps(asdict(config), indent=2) + "\n")
         pl.seed_everything(config.seed, workers=True)
         torch.set_float32_matmul_precision("high")
 
         with tempfile.TemporaryDirectory() as temporary:
-            data_root = self.stage_datasets(Path(temporary))
+            temp_path = Path(temporary)
+            data_root = self.stage_datasets(temp_path / "data")
+            local_cache: Path | None = None
+            want_attn = config.attn_distill_weight > 0
+            attn_grid = student_attention_grid_size(config.encoder, config.resolution) if want_attn else None
+            if use_cache:
+                vol_cache = self.root / config.teacher_cache.lstrip("/")
+                local_cache = temp_path / "teacher_cache"
+                if cache_is_complete(vol_cache, require_attn=want_attn):
+                    logger.info(f"Staging teacher cache from {vol_cache} to {local_cache}")
+                    shutil.copytree(vol_cache, local_cache)
+                else:
+                    live_teacher = self.teacher()
+                    if live_teacher is None:
+                        raise ValueError(f"Teacher cache {vol_cache} not found; pass distill_from so it can be built")
+                    t_model, t_res = live_teacher
+                    t_model.compile()
+                    build_teacher_cache(
+                        t_model,
+                        t_res,
+                        config.sources(),
+                        local_cache,
+                        teacher_name=config.distill_from,
+                        attn_grid_size=attn_grid,
+                        batch_size=config.batch_size,
+                        workers=config.workers,
+                        dtype=TEACHER_DTYPE[config.precision],
+                    )
+                    del t_model
+                    if torch.cuda.is_available():
+                        torch.cuda.empty_cache()
+                    if vol_cache.exists():
+                        shutil.rmtree(vol_cache)
+                    shutil.copytree(local_cache, vol_cache)
+                    self.commit()
             datamodule = JointDataModule(
                 config.sources(),
                 load_resolution,
@@ -370,6 +436,10 @@ class ChessQueriesTrainingJob:
                 augment=config.augment,
                 gpu_augment=config.gpu_augment,
                 image_cache=self.image_cache,
+                teacher_cache=local_cache,
+                cache_attn=want_attn,
+                expected_attn_size=attn_grid,
+                dataset_balance_alpha=config.dataset_balance_alpha,
             )
             model = LitChessQueriesModel(
                 encoder_name=config.encoder,
