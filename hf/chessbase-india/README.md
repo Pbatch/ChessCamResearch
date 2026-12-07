@@ -9,7 +9,7 @@ tags:
   - image-to-fen
   - youtube
 size_categories:
-  - 1K<n<10K
+  - 10K<n<100K
 configs:
   - config_name: frames
     default: true
@@ -60,8 +60,9 @@ dataset_info:
 # ChessBase India
 
 Frames of over-the-board rapid and blitz games from the YouTube channel
-[ChessBase India](https://www.youtube.com/@ChessBaseIndiachannel) (World Junior Rapid & Blitz 2026, World Rapid &
-Blitz Teams 2025/2026, National Rapid & Blitz 2024/2026, and FIDE World Rapid 2025), each labelled with the position
+[ChessBase India](https://www.youtube.com/@ChessBaseIndiachannel) (FIDE World Rapid & Blitz 2022/2023/2025, World
+Rapid & Blitz Teams 2023/2025/2026, Tata Steel Chess India 2024, National Rapid & Blitz 2024/2026, Grand Chess Tour /
+Superunited Rapid & Blitz 2025, World Junior Rapid & Blitz 2026, and Norway Chess 2024), each labelled with the position
 on the board (as a FEN), and the games themselves, with when each move was played. The videos show a 2D board beside
 the real one, and the labels are read from it. It is built the same way as
 [YunkerChess](https://huggingface.co/datasets/PBatch23888/chesscam-yunker),
@@ -90,9 +91,9 @@ don't match (a download of another encoding, or frames out of step) is reported.
 
 | Split | Frames | Positions | Games | Videos |
 | :--- | ---: | ---: | ---: | ---: |
-| train | 708 | 254 | 8 | 8 |
-| validation | 150 | 58 | 1 | 1 |
-| test | 227 | 94 | 2 | 2 |
+| train | 19,195 | 7,528 | 148 | 148 |
+| validation | 2,442 | 1,024 | 21 | 21 |
+| test | 2,570 | 981 | 21 | 21 |
 
 Splits are by whole video: no video is in two. Test and then validation are each 10% of the frames, as whole videos
 picked by a hash of their ids. Each video holds one game.
@@ -142,8 +143,8 @@ off the moves.
 ## How the frames were chosen
 
 The moves and their times were read from the 2D board in each video, by following the game from its start
-position with a classifier of the 2D board's squares (with the darker slate overlays repainted first, and ChessQ Lite
-V6 for two videos). Games whose last read position didn't match the 2D board's were left out.
+position with a classifier of the 2D board's squares (ChessQ Lite V6 Nano, with fallback to ChessQ Lite V6). Games whose
+last read position didn't match the 2D board's were left out.
 
 Frames are only taken while a position stood still: none from 2 s before a move to 0.5 s after it, when a piece is
 in the air or in a hand. Each position gives up to 3 frames, spread over the time it stood, and each game up to

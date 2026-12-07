@@ -1,12 +1,21 @@
 {
   "description": "Registry of models evaluated by scripts/eval_image_benchmark.py, scripts/tracking_benchmark/run.py, and rendered into hf/chesscam-mobilenetv4/README.md by scripts/render_hf_card.py.",
   "models": {
+    "chessq-chesscam-mnv4m-320-v4": {
+      "label": "ChessCam MobileNetV4 v4",
+      "encoder": "MobileNetV4 Conv-M",
+      "resolution": 320,
+      "checkpoint": "models/chessq-mnv4-conv-m-320-v4-cal-fp32.safetensors",
+      "video_model": "chessq-mnv4-conv-m-320-v4-cal",
+      "has_position_head": true,
+      "trained_on_test_splits": ["chessred", "chesscog", "chesscam", "slcc", "synthetic"]
+    },
     "chessq-chesscam-mnv4m-320-v3": {
       "label": "ChessCam MobileNetV4 v3",
       "encoder": "MobileNetV4 Conv-M",
       "resolution": 320,
-      "checkpoint": "models/chessq-mnv4-conv-m-320-v3-fp32.safetensors",
-      "video_model": "chessq-mnv4-conv-m-320-v3",
+      "checkpoint": "models/chessq-mnv4-conv-m-320-v3-cal-fp32.safetensors",
+      "video_model": "chessq-mnv4-conv-m-320-v3-cal",
       "has_position_head": true,
       "trained_on_test_splits": [
         "chessred", "chesscog", "chesscam", "slcc", "synthetic",

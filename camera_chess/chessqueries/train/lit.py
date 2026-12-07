@@ -14,14 +14,15 @@ import torch
 from loguru import logger
 from pytorch_lightning.utilities.parsing import AttributeDict
 from torch import nn
-from torch.utils.data import ConcatDataset, DataLoader
+from torch.utils.data import ConcatDataset, DataLoader, WeightedRandomSampler
 
 from camera_chess.chessqueries.core import NUM_PIECES, Piece, Split
 from camera_chess.chessqueries.data.base import BoardImageDataset, DatasetName, get_dataset
-from camera_chess.chessqueries.data.gpu_augment import GpuAugment, square_uint8
+from camera_chess.chessqueries.data.gpu_augment import GpuAugment, square_uint8, warp_attention
 from camera_chess.chessqueries.data.transforms import Augment, Normalization, build_transform
 from camera_chess.chessqueries.metrics import aggregate
 from camera_chess.chessqueries.models.chessqueries_model import DEFAULT_ENCODER, ChessQueriesModel, HeadType
+from camera_chess.chessqueries.train.teacher_cache import CachedTeacherDataset
 from camera_chess.config import get_config
 
 
@@ -142,6 +143,10 @@ class JointDataModule(pl.LightningDataModule):
         normalization: Normalization = Normalization.IMAGENET,
         gpu_augment: bool = False,
         image_cache: Path | None = None,
+        teacher_cache: Path | None = None,
+        cache_attn: bool = False,
+        expected_attn_size: int | None = None,
+        dataset_balance_alpha: float = 1.0,
     ) -> None:
         super().__init__()
         self.sources = tuple(sources)
@@ -154,6 +159,11 @@ class JointDataModule(pl.LightningDataModule):
             raise ValueError("GPU augmentation only implements ImageNet normalization")
         self.gpu_augment = GpuAugment(self.augment) if gpu_augment else None
         self.image_cache = Path(image_cache) if image_cache is not None else None
+        self.teacher_cache = Path(teacher_cache) if teacher_cache is not None else None
+        self.cache_attn = cache_attn
+        self.expected_attn_size = expected_attn_size
+        self.dataset_balance_alpha = dataset_balance_alpha
+        self._train_part_lengths: list[int] = []
 
     def _apply_image_cache(self, parts: list[BoardImageDataset]) -> None:
         if self.image_cache is None:
@@ -180,7 +190,7 @@ class JointDataModule(pl.LightningDataModule):
             ds = get_dataset(name)
             if Split.TRAIN not in ds.splits:
                 raise ValueError(f"{name.value} lacks a TRAIN split; cannot join-train on it.")
-            has_val = Split.VAL in ds.splits
+            has_val = Split.VAL in ds.splits and getattr(ds, "expected_samples", {}).get(Split.VAL, 1) > 0
             # Test splits are strictly held out and never loaded during training.
             if self.gpu_augment is not None:
                 tf = square_uint8(self.resolution)
@@ -195,8 +205,18 @@ class JointDataModule(pl.LightningDataModule):
             train_parts.append(ds.torch_dataset(Split.TRAIN, transform=train_tf))
             if has_val:
                 val_parts.append(ds.torch_dataset(Split.VAL, transform=val_tf))
-        self._apply_image_cache(train_parts + val_parts)
-        self.train_ds = ConcatDataset(train_parts)
+        self._train_part_lengths = [len(p) for p in train_parts]
+        if self.teacher_cache is not None:
+            self.train_ds: ConcatDataset | CachedTeacherDataset = CachedTeacherDataset(
+                train_parts,
+                self.teacher_cache,
+                require_attn=self.cache_attn,
+                expected_attn_size=self.expected_attn_size,
+            )
+            self._apply_image_cache(train_parts + val_parts)
+        else:
+            self._apply_image_cache(train_parts + val_parts)
+            self.train_ds = ConcatDataset(train_parts)
         if not val_parts:
             raise ValueError("No source has a VAL split, which checkpointing needs")
         self.val_ds = ConcatDataset(val_parts)
@@ -204,15 +224,35 @@ class JointDataModule(pl.LightningDataModule):
     def on_after_batch_transfer(self, batch, dataloader_idx: int):
         if self.gpu_augment is None:
             return batch
-        x, y = batch
         assert self.trainer is not None
-        return self.gpu_augment(x, train=self.trainer.training), y
+        if len(batch) == 2:
+            x, y = batch
+            return self.gpu_augment(x, train=self.trainer.training), y
+        if len(batch) == 3:
+            x, y, t_logits = batch
+            return self.gpu_augment(x, train=self.trainer.training), y, t_logits
+        x, y, t_logits, t_attn = batch
+        x_aug, homographies = self.gpu_augment.forward_with_homography(x, train=self.trainer.training)
+        if homographies is not None:
+            t_attn = warp_attention(t_attn, homographies, (x.shape[-1], x.shape[-2]))
+        return x_aug, y, t_logits, t_attn
 
     def train_dataloader(self) -> DataLoader:
+        sampler = None
+        if self.dataset_balance_alpha < 1.0 and len(self._train_part_lengths) > 1:
+            weights = torch.cat(
+                [
+                    torch.full((n,), n ** (self.dataset_balance_alpha - 1.0), dtype=torch.double)
+                    for n in self._train_part_lengths
+                    if n > 0
+                ]
+            )
+            sampler = WeightedRandomSampler(weights.tolist(), num_samples=len(weights), replacement=True)
         return DataLoader(
             self.train_ds,
             batch_size=self.batch_size,
-            shuffle=True,
+            shuffle=sampler is None,
+            sampler=sampler,
             num_workers=self.workers,
             pin_memory=True,
             drop_last=True,
@@ -323,6 +363,34 @@ class LitChessQueriesModel(_ValMetricsMixin, pl.LightningModule):
         )
 
     def training_step(self, batch, batch_idx):
+        if len(batch) > 2:
+            x, y, teacher_logits = batch[0], batch[1], batch[2]
+            attn_w = self.hparams.get("attn_distill_weight", 0.0)
+            if attn_w > 0 and len(batch) == 4:
+                teacher_attn = batch[3]
+                logits, s_weights = self.model.forward_with_attention(self._resize_for_student(x))
+                hard = self._loss(logits, y)
+                distill = self._logit_kl(logits, teacher_logits)
+                s_map = _spatial_attention_map(self.model, s_weights)
+                t_map = teacher_attn.float().clamp_min(1e-7)
+                t_map = t_map / t_map.sum(dim=(-2, -1), keepdim=True)
+                cells = s_map.shape[-2] * s_map.shape[-1]
+                attn_distill = nn.functional.kl_div(
+                    s_map.log().reshape(-1, cells), t_map.reshape(-1, cells), reduction="batchmean"
+                )
+                loss = hard + self.hparams.distill_weight * distill + attn_w * attn_distill
+                self.log("train_hard", hard)
+                self.log("train_distill", distill)
+                self.log("train_attn_distill", attn_distill)
+            else:
+                logits = self(x)
+                hard = self._loss(logits, y)
+                distill = self._logit_kl(logits, teacher_logits)
+                loss = hard + self.hparams.distill_weight * distill
+                self.log("train_hard", hard)
+                self.log("train_distill", distill)
+            self.log("train_loss", loss, prog_bar=True)
+            return loss
         x, y = batch
         if self.hparams.aux_weight > 0:
             out = self.model.forward_aux(x)
@@ -414,6 +482,8 @@ class LitChessQueriesModel(_ValMetricsMixin, pl.LightningModule):
 
     def configure_optimizers(self):
         wd = self.hparams.weight_decay
+        # Do not pass fused=True: PyTorch Lightning's AMP plugin rejects fused optimizers
+        # whenever gradient_clip_val is set (even for bf16-mixed without a GradScaler).
         if self.hparams.freeze_encoder:
             params = [p for p in self.model.parameters() if p.requires_grad]
             opt = torch.optim.AdamW(params, lr=self.hparams.lr, weight_decay=wd)

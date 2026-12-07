@@ -71,13 +71,14 @@ def test_training_submission_saves_call_id_without_waiting(tmp_path: Path, monke
         dataset="/datasets/d.tar",
         run_name="vits-test",
         encoder="vit_small_patch14_dinov2.lvd142m",
+        resolution=448,
         epochs=3,
         batch_size=16,
         unfreeze_epoch=1,
         gpu="H100",
     )
 
-    launcher.ModalChessQueriesTrainer.with_options.assert_called_once_with(gpu="H100")
+    launcher.ModalChessQueriesTrainer.with_options.assert_called_once_with(gpu="H100", cpu=8)
     trainer.train.spawn.assert_called_once()
     trainer.train.remote.assert_not_called()
     call.get.assert_not_called()
@@ -103,9 +104,9 @@ def test_bad_settings_fail_before_submitting(tmp_path: Path, monkeypatch: pytest
     monkeypatch.chdir(tmp_path)
     trainer = Mock()
     monkeypatch.setattr(launcher, "ModalChessQueriesTrainer", _trainer_class(trainer))
-    # Unfreezing at the default epoch 5 is impossible in a 3-epoch run
+    # Unfreezing at the default epoch 2 is impossible in a 2-epoch run
     with pytest.raises(ValueError, match="unfreeze"):
-        launcher.main(dataset="/datasets/d.tar", run_name="short", epochs=3)
+        launcher.main(dataset="/datasets/d.tar", run_name="short", epochs=2)
     trainer.train.spawn.assert_not_called()
     assert not (tmp_path / "data/modal-runs").exists()
 
@@ -183,13 +184,20 @@ def _write_weights(path: Path, **metadata: str) -> None:
 
 def test_init_weights_must_match_the_run(tmp_path: Path) -> None:
     _write_weights(tmp_path / "weights" / "lite.safetensors")
-    lite: dict[str, Any] = {"init_weights": "/weights/lite.safetensors", "encoder": "vit_small_patch14_dinov2.lvd142m"}
+    lite: dict[str, Any] = {
+        "init_weights": "/weights/lite.safetensors",
+        "encoder": "vit_small_patch14_dinov2.lvd142m",
+        "resolution": 448,
+        "fpn_fuse": False,
+        "decoder_ff_mult": 4,
+    }
 
     job = ChessQueriesTrainingJob(TrainingConfig("/datasets/d.tar", "run", **lite), tmp_path, Mock())
     assert job.init_weights_path() == tmp_path / "weights" / "lite.safetensors"
 
     # 644px weights can be fine-tuned at another resolution
-    lower = ChessQueriesTrainingJob(TrainingConfig("/datasets/d.tar", "run", resolution=448, **lite), tmp_path, Mock())
+    lite_644: dict[str, Any] = {**lite, "resolution": 644}
+    lower = ChessQueriesTrainingJob(TrainingConfig("/datasets/d.tar", "run", **lite_644), tmp_path, Mock())
     assert lower.init_weights_path() == tmp_path / "weights" / "lite.safetensors"
 
     # The default encoder is DINOv3, which the DINOv2 weights can't fill

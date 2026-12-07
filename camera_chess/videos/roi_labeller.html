@@ -193,8 +193,12 @@ const toggleTarget = () => {
 
 video.addEventListener("loadedmetadata", () => {
   seek.max = video.duration;
-  // Most videos show the start position for a moment, so start a little way in
-  video.currentTime = Math.min(30, video.duration / 2);
+  // Jump to an early move time from overlay_moves.json when available so the 2D board is visible,
+  // falling back to 30 s (or halfway through shorter videos).
+  const v = videos[index];
+  video.currentTime = v?.start_time != null
+    ? Math.min(v.start_time, Math.max(0, video.duration - 1))
+    : Math.min(30, video.duration / 2);
   draw();
 });
 video.addEventListener("timeupdate", () => {

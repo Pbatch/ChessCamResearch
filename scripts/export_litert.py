@@ -1,3 +1,16 @@
+# /// script
+# requires-python = "==3.12.*"
+# dependencies = [
+#   "litert-torch==0.9.4",
+#   "jax==0.7.2",
+#   "jaxlib==0.7.2",
+#   "timm==1.0.27",
+#   "torchao==0.17.0",
+#   "safetensors",
+#   "tflite==2.18.0",
+#   "loguru",
+# ]
+# ///
 """Export a ChessQueries safetensors checkpoint to a LiteRT (.tflite) model for LiteRT.js.
 
 Input uint8 ``(1, R, R, 4)`` RGBA, canvas ``ImageData.data`` as is (a quarter of the
@@ -18,9 +31,9 @@ The model is rewritten (numerically identical, see ChessQueries2D) so the whole 
 correctly on the LiteRT WebGPU delegate; the rewrite is checked against the original
 model before export.
 
-litert-torch pins its own torch, so this runs outside the project venv:
-    uv run --no-project --python 3.12 --with litert-torch==0.9.4 --with timm==1.0.27 \
-        --with torchao==0.17.0 --with safetensors --with tflite==2.18.0 --with loguru python scripts/export_litert.py \
+litert-torch pins its own torch, so this runs outside the project venv via its PEP 723
+inline metadata above (pinning jax/jaxlib==0.7.2 so GELU lowering doesn't emit vhlo.fma_v1):
+    uv run --no-project scripts/export_litert.py \
         checkpoints/lite-ft-chesscam-v2/lite-ft-chesscam-v2-last.safetensors \
         ../CameraChessWeb/public/chessqueries_lite.tflite
 """

@@ -19,7 +19,7 @@ def load_all():
 
 
 def save_all(config):
-    config_path().write_text(yaml.safe_dump(config, sort_keys=False))
+    config_path().write_text(yaml.dump(config, Dumper=yaml.CSafeDumper, sort_keys=False))
 
 
 def is_unusable(dataset, config=None):

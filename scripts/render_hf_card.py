@@ -195,9 +195,10 @@ def render_video_record_section(
         ch_rows.append(row)
     ch_table = _md_table(ch_headers, ch_align, ch_rows)
 
+    n_games = video_data[present[0]]["record"]["overall"]["games"]
     return (
         "### Video-Level Evaluation — Record / Upload Mode\n\n"
-        "Replayed with `@chesscam/recorder` `BeamTracker` on the 78 held-out test games across all 6 channels at 4 fps.\n\n"
+        f"Replayed with `@chesscam/recorder` `BeamTracker` on the {n_games} held-out test games across all 6 channels at 4 fps.\n\n"
         f"{summary_table}\n\n"
         "<details>\n<summary>Per-channel Record mode breakdown</summary>\n\n"
         f"{ch_table}\n\n"
@@ -252,9 +253,10 @@ def render_video_play_section(
         ch_rows.append(row)
     ch_table = _md_table(ch_headers, ch_align, ch_rows)
 
+    n_sides = video_data[present[0]]["play"]["overall"]["game_sides"]
     return (
         "### Video-Level Evaluation — Play Mode\n\n"
-        "Replayed from both White and Black sides per test game (156 game-sides across 6 channels) with `@chesscam/recorder` `PlayTracker`.\n\n"
+        f"Replayed from both White and Black sides per test game ({n_sides} game-sides across 6 channels) with `@chesscam/recorder` `PlayTracker`.\n\n"
         f"{summary_table}\n\n"
         "<details>\n<summary>Per-channel Play mode breakdown (perfect sides, wrong / unsent moves)</summary>\n\n"
         f"{ch_table}\n\n"

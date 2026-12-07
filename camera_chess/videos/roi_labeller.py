@@ -24,6 +24,21 @@ ROI_KEYS = ("roi",)
 OVERLAY_KEYS = ("overlay_roi",)
 
 
+def find_video_path(dataset: str) -> Path | None:
+    """Resolve a single `<source>/<id>` dataset's video file without scanning all datasets."""
+    parts = Path(dataset).parts
+    if len(parts) != 2 or any(p in ("", ".", "..") for p in parts):
+        return None
+    data_root = get_config().DATA_ROOT.resolve()
+    folder = (data_root / dataset).resolve()
+    if not folder.is_relative_to(data_root) or not folder.is_dir():
+        return None
+    for path in sorted(folder.glob("video.*")):
+        if path.suffix not in (".json", ".part", ".ytdl"):
+            return path
+    return None
+
+
 def find_videos():
     """Datasets are the folders, two deep under data, that hold a video, e.g. yunker/Br8Y3kCJRCs"""
     config = load_all()
@@ -39,12 +54,24 @@ def find_videos():
         if info_path.is_file():
             title = json.loads(info_path.read_text()).get("title", dataset)
         d = config.get(dataset) or {}
+        start_time = None
+        if not d.get("unusable") and not d.get("roi"):
+            moves_path = path.with_name("overlay_moves.json")
+            if moves_path.is_file():
+                try:
+                    games = json.loads(moves_path.read_text())
+                    times = games[0].get("times") if games else None
+                    if times:
+                        start_time = times[min(4, len(times) - 1)]
+                except (OSError, ValueError, IndexError, TypeError):
+                    pass
         videos.append(
             {
                 "dataset": dataset,
                 "title": title,
                 "path": path,
                 "unusable": bool(d.get("unusable")),
+                "start_time": start_time,
                 **{k: d.get(k) for k in (*ROI_KEYS, "overlay_roi")},
             }
         )
@@ -79,11 +106,11 @@ class Handler(LocalHandler):
             self.send_json([{k: v for k, v in video.items() if k != "path"} for video in find_videos()])
         elif path.startswith("/video/"):
             dataset = path[len("/video/") :]
-            paths = {video["dataset"]: video["path"] for video in find_videos()}
-            if dataset not in paths:
+            video_file = find_video_path(dataset)
+            if video_file is None:
                 self.send_error(404)
                 return
-            self.send_video(paths[dataset])
+            self.send_video(video_file)
         else:
             self.send_error(404)
 
@@ -92,7 +119,7 @@ class Handler(LocalHandler):
             self.send_error(404)
             return
         body = self.read_json()
-        if body["dataset"] not in {video["dataset"] for video in find_videos()}:
+        if find_video_path(body["dataset"]) is None:
             self.send_error(404)
             return
         save_labels(body["dataset"], body, ROI_KEYS + OVERLAY_KEYS if self.overlay else ROI_KEYS)
