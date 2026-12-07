@@ -65,7 +65,7 @@ modal = [
 line-length = 120
 
 [tool.ty.src]
-exclude = [".venv", "**/__pycache__", "data"]
+exclude = [".venv", "**/__pycache__", "data", "scripts/export_litert.py"]
 
 [tool.ty.analysis]
 # Run outside this environment: the ONNX and LiteRT exporters pin their own converters
