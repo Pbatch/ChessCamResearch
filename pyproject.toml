@@ -65,7 +65,8 @@ modal = [
 line-length = 120
 
 [tool.ty.src]
-exclude = [".venv", "**/__pycache__", "data", "scripts/export_litert.py"]
+# PEP 723 scripts: ty checks them against their own inline dependencies, not this environment
+exclude = [".venv", "**/__pycache__", "data", "scripts/export_litert.py", "scripts/profile_litert_ops.py"]
 
 [tool.ty.analysis]
 # Run outside this environment: the ONNX and LiteRT exporters pin their own converters

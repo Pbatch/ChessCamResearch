@@ -1,7 +1,7 @@
 # /// script
 # requires-python = "==3.12.*"
 # dependencies = [
-#   "litert-torch==0.9.4",
+#   "litert-torch==0.11.1",
 #   "jax==0.7.2",
 #   "jaxlib==0.7.2",
 #   "timm==1.0.27",
