@@ -155,15 +155,15 @@ Median time per frame with LiteRT.js 2.6.0 in Chrome on a Pixel 7a's CPU (WebAss
 
 | Model | 1 thread | 4 threads |
 | :--- | ---: | ---: |
-| ChessCam MobileNetV4 v5 (FP16 weights) | 254 ms | 62 ms |
 | ChessCam MobileNetV4 v6 (INT8) | 218 ms | 51 ms |
+| ChessCam MobileNetV4 v5 (FP16 weights) | 254 ms | 62 ms |
 
 On a desktop CPU (AMD Ryzen 7 5800H):
 
 | Model | 1 thread | 4 threads |
 | :--- | ---: | ---: |
-| ChessCam MobileNetV4 v5 (FP16 weights) | 147 ms | 43 ms |
 | ChessCam MobileNetV4 v6 (INT8) | 82 ms | 23 ms |
+| ChessCam MobileNetV4 v5 (FP16 weights) | 147 ms | 43 ms |
 
 ## Training
 
