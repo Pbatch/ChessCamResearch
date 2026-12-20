@@ -1,6 +1,6 @@
 {
   "model_id": "chessq-chesscam-mnv4m-320-v5",
-  "label": "ChessCam MobileNetV4 v5 (DINOv3-B teacher)",
+  "label": "ChessCam MobileNetV4 v5",
   "backend": "tensorrt",
   "checkpoint": "models/chessq-mnv4-conv-m-320-v5-cal.onnx",
   "checkpoint_sha256": "5e1c3eeb913ff3bd71764026a332b226b41cd5611396a667269eb6074705fdf6",

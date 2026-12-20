@@ -1,6 +1,15 @@
 {
   "description": "Registry of models evaluated by scripts/eval_image_benchmark.py, scripts/tracking_benchmark/run.py, and rendered into hf/chesscam-mobilenetv4/README.md by scripts/render_hf_card.py.",
   "models": {
+    "chessq-chesscam-mnv4m-320-v6": {
+      "label": "ChessCam MobileNetV4 v6",
+      "encoder": "MobileNetV4 Conv-M (pruned)",
+      "resolution": 320,
+      "checkpoint": "models/chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal-fp32.safetensors",
+      "video_model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+      "has_position_head": true,
+      "trained_on_test_splits": []
+    },
     "chessq-chesscam-mnv4m-320-v5": {
       "label": "ChessCam MobileNetV4 v5",
       "encoder": "MobileNetV4 Conv-M",
@@ -11,6 +20,7 @@
       "trained_on_test_splits": []
     },
     "chessq-chesscam-mnv4m-320-v4": {
+      "card": false,
       "label": "ChessCam MobileNetV4 v4",
       "encoder": "MobileNetV4 Conv-M",
       "resolution": 320,
@@ -20,6 +30,7 @@
       "trained_on_test_splits": ["chessred", "chesscog", "chesscam", "slcc", "synthetic"]
     },
     "chessq-chesscam-mnv4m-320-v3": {
+      "card": false,
       "label": "ChessCam MobileNetV4 v3",
       "encoder": "MobileNetV4 Conv-M",
       "resolution": 320,
@@ -33,6 +44,7 @@
       ]
     },
     "chessq-chesscam-mnv4m-320-v2": {
+      "card": false,
       "label": "ChessCam MobileNetV4 v2",
       "encoder": "MobileNetV4 Conv-M",
       "resolution": 320,
@@ -45,6 +57,7 @@
       ]
     },
     "chessq-chesscam-mnv4m-320-v1": {
+      "card": false,
       "label": "ChessCam MobileNetV4 v1",
       "encoder": "MobileNetV4 Conv-M",
       "resolution": 320,

@@ -1,12 +1,15 @@
 MobileNetV4 encoder (chesscam-mobilenetv4-320-v5-cal-fp16.tflite,
-chesscam-mobilenetv4-320-v5-cal-fp32.safetensors):
+chesscam-mobilenetv4-320-v5-cal-fp32.safetensors,
+chesscam-mobilenetv4-320-v6-cal-int8.tflite,
+chesscam-mobilenetv4-320-v6-cal-fp32.safetensors):
 The encoder starts from the timm library's
 mobilenetv4_conv_medium.e250_r384_in12k_ft_in1k weights, Apache License 2.0,
 https://huggingface.co/timm/mobilenetv4_conv_medium.e250_r384_in12k_ft_in1k.
 MobileNetV4 architecture: Qin et al., "MobileNetV4: Universal Models for the
 Mobile Ecosystem", Google, 2024. By PBatch23888: the encoder was trained for
 chessboard recognition together with a square-query transformer decoder based
-on ChessQueries, and exported to LiteRT with FP16 weights.
+on ChessQueries, and exported to LiteRT (v5 with FP16 weights; v6 pruned and
+quantized to INT8).
 
 ChessQueries decoder: Joël Seytre,
 https://github.com/JSeytre/chessqueries, paper https://arxiv.org/abs/2608.30762.

@@ -277,9 +277,10 @@ def render_all(
         {p.stem: json.loads(p.read_text()) for p in sorted(video_dir.glob("*.json"))} if video_dir.is_dir() else {}
     )
 
-    # Preserve registry order first, then any extra ad-hoc models alphabetically
+    # Preserve registry order first, then any extra ad-hoc models alphabetically; registry entries marked
+    # "card": false (models no longer published) keep their benchmark JSONs but are left off the card
     model_order = [
-        *registry.keys(),
+        *(mid for mid, entry in registry.items() if entry.get("card", True)),
         *sorted((set(image_data) | set(video_data)) - set(registry)),
     ]
 

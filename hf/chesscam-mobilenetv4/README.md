@@ -16,18 +16,21 @@ tags:
 Reads chess positions from camera footage in the browser, for [ChessCam](https://www.chesscam.net). For each of the 64
 squares it predicts the piece and where the square is in the image, so ChessCam can find and crop the board by itself.
 
-- **Architecture:** MobileNetV4 Conv-M encoder and a 4-layer transformer decoder with 64 learned square queries, based
-  on [ChessQueries](https://github.com/JSeytre/chessqueries) ([paper](https://arxiv.org/abs/2608.30762))
-- **Input:** 320 × 320 (2.15 GMAC a frame)
-- **Speed:** about 100 ms a frame on a Pixel 7a's CPU with LiteRT.js
+- **Architecture:** pruned MobileNetV4 Conv-M encoder and a 4-layer transformer decoder with 64 learned square queries,
+  based on [ChessQueries](https://github.com/JSeytre/chessqueries) ([paper](https://arxiv.org/abs/2608.30762))
+- **Input:** 320 × 320 (35% fewer MACs than v5)
+- **Speed:** 51 ms a frame on a Pixel 7a's CPU with LiteRT.js (4 threads), 18% faster than v5; 45% faster on a desktop
+  CPU
 - **Teacher:** distilled from a DINOv3 ViT-B/16 (`vit_base_patch16_dinov3.lvd1689m`, 512 × 512) teacher with the same ChessQueries-based decoder, trained on all 15 datasets (`Split.TRAIN` only)
 
 ## Files
 
 | File | Format | Size |
 | :--- | :--- | ---: |
-| `chesscam-mobilenetv4-320-v5-cal-fp16.tflite` | LiteRT, FP16 weights with baked temperature calibration (`T = 1.8160`), for [LiteRT.js](https://ai.google.dev/edge/litert/web) on the CPU (WebAssembly) | 21.8 MB |
-| `chesscam-mobilenetv4-320-v5-cal-fp32.safetensors` | PyTorch, FP32 weights with baked temperature calibration (`T = 1.8160`) and model settings in metadata | 43.3 MB |
+| `chesscam-mobilenetv4-320-v6-cal-int8.tflite` | v6: LiteRT, static INT8 with baked temperature calibration (`T = 1.7480`), for [LiteRT.js](https://ai.google.dev/edge/litert/web) on the CPU (WebAssembly) | 6.2 MB |
+| `chesscam-mobilenetv4-320-v6-cal-fp32.safetensors` | v6: PyTorch, FP32 weights with baked temperature calibration (`T = 1.7480`) and model settings in metadata, including the pruned encoder's `dropped_blocks` and `pruned_widths` | 22.0 MB |
+| `chesscam-mobilenetv4-320-v5-cal-fp16.tflite` | v5: LiteRT, FP16 weights with baked temperature calibration (`T = 1.8160`) | 21.8 MB |
+| `chesscam-mobilenetv4-320-v5-cal-fp32.safetensors` | v5: PyTorch, FP32 weights with baked temperature calibration (`T = 1.8160`) and model settings in metadata | 43.3 MB |
 
 ## Usage
 
@@ -44,7 +47,9 @@ squares it predicts the piece and where the square is in the image, so ChessCam 
 <details>
 <summary>Architecture and how ChessCam finds the board</summary>
 
-The encoder is timm's `mobilenetv4_conv_medium` (`features_only`). Its stride-16 and stride-32 feature maps are
+The encoder is timm's `mobilenetv4_conv_medium` (`features_only`), pruned: stage 3 keeps only its first block (blocks
+3.1–3.10 are removed), and the expansion layers of stage 2's blocks have 25% fewer channels (e.g. 480 instead of 640).
+Its stride-16 and stride-32 feature maps are
 each projected to 256 channels, fused via FPN (stride-32 2× nearest-upsampled and added to stride-16, giving a single
 20 × 20 grid of 400 tokens), given 2D sine position codes, and passed to a post-norm transformer decoder (4 layers,
 8 heads, width 256, FFN width 512) whose 64 learned square queries attend to them. A position head
@@ -58,6 +63,9 @@ a square; a board too small to find that surely is looked for again in a crop ar
 
 ## Benchmarks
 
+Scores are for the FP32 checkpoints, run with TensorRT (FP16). v6's INT8 file reads 0.4 points fewer squares correctly
+on ChessQ Test than its FP32 checkpoint.
+
 <!-- BEGIN:EVAL_TABLES -->
 ### Image-Level Evaluation
 
@@ -65,33 +73,32 @@ Format: **Exact Board % / Per-Square %** on each held-out test split (`-` indica
 
 | Model | Input | Test | Video Test |
 | :--- | ---: | ---: | ---: |
-| ChessCam MobileNetV4 v5 (DINOv3-B teacher) | 320 × 320 | 36.0% / 95.03% | 71.3% / 99.11% |
-| ChessCam MobileNetV4 v4 | 320 × 320 | 36.0% / 95.09% | 68.2% / 98.83% |
-| ChessCam MobileNetV4 v3 | 320 × 320 | 32.0% / 94.28% | 57.9% / 98.06% |
+| ChessCam MobileNetV4 v6 | 320 × 320 | 36.0% / 94.16% | 70.1% / 99.07% |
+| ChessCam MobileNetV4 v5 | 320 × 320 | 36.0% / 95.03% | 71.3% / 99.11% |
 | ChessQ Lite V6 | 644 × 644 | 62.0% / 98.66% | 64.4% / 97.87% |
 
 <details>
 <summary>Per-dataset test split breakdown (all 16 test splits)</summary>
 
-| Dataset (test split) | ChessCam MobileNetV4 v5 (DINOv3-B teacher) | ChessCam MobileNetV4 v4 | ChessCam MobileNetV4 v3 | ChessQ Lite V6 |
-| :--- | ---: | ---: | ---: | ---: |
-| ChessQ Test (crop) | 36.0% / 95.03% | 36.0% / 95.09% | 32.0% / 94.28% | 62.0% / 98.66% |
-| ChessQ Test (whole) | 20.0% / 92.31% | 22.0% / 93.28% | 12.0% / 92.22% | 62.0% / 98.81% |
-| ChessReD | 87.5% / 99.75% | - | - | 98.9% / 99.98% |
-| ChessCog | 84.5% / 99.72% | - | - | 98.0% / 99.97% |
-| ChessCam | 54.5% / 98.84% | - | - | 33.4% / 97.11% |
-| SLCC | 73.7% / 98.81% | - | - | 84.7% / 99.49% |
-| CVChess | 96.9% / 99.95% | 95.3% / 99.93% | - | 100.0% / 100.00% |
-| Synthetic | 37.8% / 97.92% | - | - | 41.7% / 96.80% |
-| Digitizer | 75.0% / 99.46% | 77.1% / 99.53% | - | 94.1% / 99.91% |
-| Fenit | 72.4% / 99.22% | 67.2% / 99.19% | - | 81.0% / 99.14% |
-| Samryan | 17.4% / 97.08% | 13.0% / 95.58% | - | 37.0% / 95.21% |
-| YunkerChess | 76.6% / 99.28% | 77.4% / 99.29% | 75.0% / 99.13% | 81.5% / 99.35% |
-| ChessFlow | 74.7% / 99.29% | 72.8% / 99.15% | 48.0% / 98.05% | 73.0% / 98.78% |
-| Anna Cramling | 55.9% / 98.09% | 52.7% / 97.63% | 40.2% / 96.07% | 47.7% / 95.93% |
-| Charlotte | 89.2% / 99.73% | 89.7% / 99.74% | - | 91.7% / 99.76% |
-| ChessBase India | 81.8% / 99.51% | 83.3% / 99.52% | 68.4% / 98.99% | 77.1% / 99.20% |
-| MaDD | 50.0% / 98.77% | 33.3% / 97.69% | - | 15.3% / 94.21% |
+| Dataset (test split) | ChessCam MobileNetV4 v6 | ChessCam MobileNetV4 v5 | ChessQ Lite V6 |
+| :--- | ---: | ---: | ---: |
+| ChessQ Test (crop) | 36.0% / 94.16% | 36.0% / 95.03% | 62.0% / 98.66% |
+| ChessQ Test (whole) | 18.0% / 91.97% | 20.0% / 92.31% | 62.0% / 98.81% |
+| ChessReD | 88.7% / 99.77% | 87.5% / 99.75% | 98.9% / 99.98% |
+| ChessCog | 87.7% / 99.79% | 84.5% / 99.72% | 98.0% / 99.97% |
+| ChessCam | 51.6% / 98.71% | 54.5% / 98.84% | 33.4% / 97.11% |
+| SLCC | 76.7% / 98.88% | 73.7% / 98.81% | 84.7% / 99.49% |
+| CVChess | 98.4% / 99.98% | 96.9% / 99.95% | 100.0% / 100.00% |
+| Synthetic | 46.8% / 98.21% | 37.8% / 97.92% | 41.7% / 96.80% |
+| Digitizer | 78.2% / 99.48% | 75.0% / 99.46% | 94.1% / 99.91% |
+| Fenit | 72.4% / 99.35% | 72.4% / 99.22% | 81.0% / 99.14% |
+| Samryan | 23.9% / 96.50% | 17.4% / 97.08% | 37.0% / 95.21% |
+| YunkerChess | 77.8% / 99.32% | 76.6% / 99.28% | 81.5% / 99.35% |
+| ChessFlow | 71.1% / 99.14% | 74.7% / 99.29% | 73.0% / 98.78% |
+| Anna Cramling | 55.0% / 97.83% | 55.9% / 98.09% | 47.7% / 95.93% |
+| Charlotte | 89.2% / 99.72% | 89.2% / 99.73% | 91.7% / 99.76% |
+| ChessBase India | 82.7% / 99.55% | 81.8% / 99.51% | 77.1% / 99.20% |
+| MaDD | 44.7% / 98.86% | 50.0% / 98.77% | 15.3% / 94.21% |
 
 </details>
 
@@ -101,21 +108,20 @@ Replayed with `@chesscam/recorder` `BeamTracker` on the 97 held-out test games a
 
 | Model | Perfect Games | Correct Prefix | Corrections | Misread Sq/Frame |
 | :--- | ---: | ---: | ---: | ---: |
-| ChessCam MobileNetV4 v5 (DINOv3-B teacher) | 81/97 (83.5%) | 91.7% | 338 (3.48/game) | 0.48 |
-| ChessCam MobileNetV4 v4 | 80/97 (82.5%) | 91.2% | 239 (2.46/game) | 0.55 |
-| ChessCam MobileNetV4 v3 | 73/97 (75.3%) | 87.4% | 577 (5.95/game) | 0.93 |
+| ChessCam MobileNetV4 v6 | 82/97 (84.5%) | 90.1% | 285 (2.94/game) | 0.50 |
+| ChessCam MobileNetV4 v5 | 81/97 (83.5%) | 91.7% | 338 (3.48/game) | 0.48 |
 
 <details>
 <summary>Per-channel Record mode breakdown</summary>
 
-| Channel | ChessCam MobileNetV4 v5 (DINOv3-B teacher) | ChessCam MobileNetV4 v4 | ChessCam MobileNetV4 v3 |
-| :--- | ---: | ---: | ---: |
-| YunkerChess | 40/42 (1.69 corr/g) | 40/42 (0.50 corr/g) | 39/42 (1.64 corr/g) |
-| ChessFlow | 7/13 (4.31 corr/g) | 9/13 (0.92 corr/g) | 7/13 (4.85 corr/g) |
-| Anna Cramling | 13/17 (5.94 corr/g) | 13/17 (4.82 corr/g) | 10/17 (12.65 corr/g) |
-| Charlotte | 2/3 (3.00 corr/g) | 2/3 (3.00 corr/g) | 2/3 (3.00 corr/g) |
-| ChessBase India | 18/21 (4.81 corr/g) | 16/21 (5.29 corr/g) | 15/21 (10.38 corr/g) |
-| MaDD | 1/1 (0.00 corr/g) | 0/1 (4.00 corr/g) | 0/1 (3.00 corr/g) |
+| Channel | ChessCam MobileNetV4 v6 | ChessCam MobileNetV4 v5 |
+| :--- | ---: | ---: |
+| YunkerChess | 41/42 (0.02 corr/g) | 40/42 (1.69 corr/g) |
+| ChessFlow | 7/13 (1.92 corr/g) | 7/13 (4.31 corr/g) |
+| Anna Cramling | 14/17 (7.65 corr/g) | 13/17 (5.94 corr/g) |
+| Charlotte | 2/3 (3.00 corr/g) | 2/3 (3.00 corr/g) |
+| ChessBase India | 18/21 (5.29 corr/g) | 18/21 (4.81 corr/g) |
+| MaDD | 0/1 (9.00 corr/g) | 1/1 (0.00 corr/g) |
 
 </details>
 
@@ -125,36 +131,52 @@ Replayed from both White and Black sides per test game (194 game-sides across 6 
 
 | Model | Perfect Game-Sides | Wrong Moves Sent | Unsent User Moves | Median Delay |
 | :--- | ---: | ---: | ---: | ---: |
-| ChessCam MobileNetV4 v5 (DINOv3-B teacher) | 150/194 (77.3%) | 7 (0.2%) | 67 (2.2%) | 1.05 s |
-| ChessCam MobileNetV4 v4 | 147/194 (75.8%) | 5 (0.2%) | 74 (2.4%) | 1.05 s |
-| ChessCam MobileNetV4 v3 | 123/194 (63.4%) | 12 (0.4%) | 158 (5.1%) | 1.00 s |
+| ChessCam MobileNetV4 v6 | 151/194 (77.8%) | 10 (0.3%) | 72 (2.3%) | 1.05 s |
+| ChessCam MobileNetV4 v5 | 150/194 (77.3%) | 7 (0.2%) | 67 (2.2%) | 1.05 s |
 
 <details>
 <summary>Per-channel Play mode breakdown (perfect sides, wrong / unsent moves)</summary>
 
-| Channel | ChessCam MobileNetV4 v5 (DINOv3-B teacher) | ChessCam MobileNetV4 v4 | ChessCam MobileNetV4 v3 |
-| :--- | ---: | ---: | ---: |
-| YunkerChess | 69/84 (1w / 17u) | 73/84 (0w / 13u) | 67/84 (2w / 21u) |
-| ChessFlow | 16/26 (0w / 17u) | 12/26 (0w / 17u) | 10/26 (0w / 33u) |
-| Anna Cramling | 25/34 (1w / 20u) | 23/34 (2w / 29u) | 15/34 (4w / 75u) |
-| Charlotte | 4/6 (1w / 2u) | 4/6 (1w / 1u) | 3/6 (3w / 2u) |
-| ChessBase India | 35/42 (4w / 10u) | 35/42 (2w / 10u) | 28/42 (3w / 21u) |
-| MaDD | 1/2 (0w / 1u) | 0/2 (0w / 4u) | 0/2 (0w / 6u) |
+| Channel | ChessCam MobileNetV4 v6 | ChessCam MobileNetV4 v5 |
+| :--- | ---: | ---: |
+| YunkerChess | 70/84 (0w / 17u) | 69/84 (1w / 17u) |
+| ChessFlow | 15/26 (1w / 17u) | 16/26 (0w / 17u) |
+| Anna Cramling | 25/34 (4w / 25u) | 25/34 (1w / 20u) |
+| Charlotte | 4/6 (1w / 2u) | 4/6 (1w / 2u) |
+| ChessBase India | 36/42 (4w / 9u) | 35/42 (4w / 10u) |
+| MaDD | 1/2 (0w / 2u) | 1/2 (0w / 1u) |
 
 </details>
 <!-- END:EVAL_TABLES -->
 
 ### Speed
 
-Median time per frame with LiteRT.js 2.6.0 in Chrome on a cool Pixel 7a's CPU (WebAssembly, 8 threads):
+Median time per frame with LiteRT.js 2.6.0 in Chrome on a Pixel 7a's CPU (WebAssembly):
 
-| Model | Time per frame |
-| :--- | ---: |
-| ChessCam MobileNetV4 v3 | 103 ms |
+| Model | 1 thread | 4 threads |
+| :--- | ---: | ---: |
+| ChessCam MobileNetV4 v5 (FP16 weights) | 254 ms | 62 ms |
+| ChessCam MobileNetV4 v6 (INT8) | 218 ms | 51 ms |
+
+On a desktop CPU (AMD Ryzen 7 5800H):
+
+| Model | 1 thread | 4 threads |
+| :--- | ---: | ---: |
+| ChessCam MobileNetV4 v5 (FP16 weights) | 147 ms | 43 ms |
+| ChessCam MobileNetV4 v6 (INT8) | 82 ms | 23 ms |
 
 ## Training
 
-Two stages, both at 320 × 320:
+v6 is v5 pruned, distilled back to v5's accuracy, and quantized:
+
+1. **Pruning:** blocks 3.1–3.10 of the encoder are removed, and stage 2's expansion layers lose the 25% of their
+   channels with the least effect on the output.
+2. **Distillation:** 3 epochs after each pruning step, on all 15 datasets (`Split.TRAIN` only), from the DINOv3-B
+   teacher's piece probabilities and v5's square positions.
+3. **INT8:** each encoder stage's residual-stream channels are rescaled to the same range (exact in float), then the
+   model is quantized to static INT8.
+
+v5 was trained in two stages, both at 320 × 320:
 
 1. **Reading the board:** 30 epochs on board crops from all 15 datasets (`Split.TRAIN` only), distilled from a DINOv3 ViT-B/16 (512 × 512) teacher.
 2. **Finding the board:** a position head is added and the model fine-tuned for 13 epochs on images with known board
@@ -209,6 +231,28 @@ training videos of YunkerChess and [ChessFlow](https://huggingface.co/datasets/P
 epoch adds 10,000 YunkerChess crops for reading only. Images are cut at random around the board (a quarter exactly to
 the board, 15% the whole image, the rest a box 1 to 3 times the board's size, which the board may run off) and turned
 through random multiples of 90°.
+
+</details>
+
+<details>
+<summary>v6 pruning, distillation and quantization recipe</summary>
+
+**Pruning.** Seven of stage 3's blocks (3.3–3.6 and 3.8–3.10) were removed first and the model distilled; then blocks
+3.1, 3.2 and 3.7 were removed and stage 2's expansion channels pruned. Each channel is scored by its mean absolute
+activation times the norm of its weights in the block's projection conv, on 2,048 training crops, and each block keeps
+the top 75%, rounded to a multiple of 8.
+
+**Distillation.** Each step: 3 epochs from the previous step's weights, batch 32, AdamW at learning rate 1e-4 with
+cosine decay. The loss is the KL divergence from the DINOv3-B teacher's piece probabilities (temperature 2), plus
+0.5 × the cross-entropy with the labels, plus the L1 distance to v5's square positions and uncertainties. Teacher and
+student see the same augmented crop, at 512 × 512 and 320 × 320.
+
+**Quantization.** Static INT8 with litert-torch's PT2E quantizer: per-channel INT8 weights and per-tensor INT8
+activations; LayerNorm, softmax, the attention matmuls and the outputs stay in float. Ranges are calibrated on 240
+training images. Before quantization, each channel of stages 1 and 2's residual streams is divided by its range in
+the projection BatchNorms and multiplied back in the convs that read it.
+
+The temperature was fitted on 39 validation videos.
 
 </details>
 

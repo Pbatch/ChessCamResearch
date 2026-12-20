@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 from enum import StrEnum
 from pathlib import Path
 from typing import Any
@@ -10,6 +11,7 @@ from typing import Any
 import torch
 from safetensors import safe_open
 from safetensors.torch import load_file, save_file
+from torch import nn
 
 from camera_chess.chessqueries.models.chessqueries_model import ChessQueriesModel, HeadType
 
@@ -66,8 +68,48 @@ def read_safetensors_metadata(path: Path) -> dict[str, str]:
     return metadata
 
 
+def _drop_blocks(model: Any, blocks: list[str]) -> None:
+    """Replace the encoder blocks a slimmed checkpoint skips ("stage.index", e.g. "3.4") with identities.
+    Only residual blocks can be skipped: their input and output shapes match."""
+    for name in blocks:
+        stage, index = (int(part) for part in name.split("."))
+        block = model.encoder.blocks[stage][index]
+        if not getattr(block, "has_skip", False):
+            raise ValueError(f"encoder block {name} has no residual connection, so it can't be skipped")
+        model.encoder.blocks[stage][index] = nn.Identity()
+
+
+def _fit_pruned_widths(model: Any, state: dict[str, torch.Tensor]) -> None:
+    """Shrink the encoder's conv and BatchNorm layers to the channel counts stored in a channel-pruned
+    checkpoint; the strict load then checks every other shape"""
+    for name, module in model.encoder.named_modules():
+        weight = state.get(f"encoder.{name}.weight")
+        if weight is None or not isinstance(module, nn.Conv2d | nn.modules.batchnorm._BatchNorm):
+            continue
+        if weight.shape == module.weight.shape:
+            continue
+        out_channels = weight.shape[0]
+        if isinstance(module, nn.Conv2d):
+            depthwise = module.groups > 1 and module.groups == module.in_channels == module.out_channels
+            module.groups = out_channels if depthwise else module.groups
+            module.out_channels, module.in_channels = out_channels, weight.shape[1] * module.groups
+            module.weight = nn.Parameter(torch.empty_like(weight))
+            if module.bias is not None:
+                module.bias = nn.Parameter(torch.empty(out_channels))
+        else:
+            module.num_features = out_channels
+            module.weight = nn.Parameter(torch.empty(out_channels))
+            module.bias = nn.Parameter(torch.empty(out_channels))
+            module.running_mean = torch.zeros(out_channels)
+            module.running_var = torch.ones(out_channels)
+
+
 def load_safetensors_model(path: Path, *, device: str = "cpu") -> ChessQueriesModel:
-    """Reconstruct a ChessQueries model from a tensor-only release artifact."""
+    """Reconstruct a ChessQueries model from a tensor-only release artifact.
+
+    Slimmed checkpoints load too: metadata ``dropped_blocks`` (a JSON list of "stage.index") names
+    encoder blocks that are skipped, and ``pruned_widths`` marks an encoder whose conv and BatchNorm
+    channels were pruned, which are rebuilt at the stored widths."""
     path = Path(path)
     metadata = read_safetensors_metadata(path)
     precision = CheckpointPrecision(metadata.get("precision", "fp32"))
@@ -85,7 +127,11 @@ def load_safetensors_model(path: Path, *, device: str = "cpu") -> ChessQueriesMo
         aux_heads=_as_bool(metadata["aux_heads"], "aux_heads"),
         drop_path_rate=float(metadata["drop_path_rate"]),
         head_type=metadata["head_type"],
-    ).to(dtype=precision.dtype)
+    )
+    _drop_blocks(model, json.loads(metadata.get("dropped_blocks", "[]")))
+    if "pruned_widths" in metadata:
+        _fit_pruned_widths(model, state)
+    model = model.to(dtype=precision.dtype)
     model.load_state_dict(state, strict=True)
     return model.to(device).eval()
 
