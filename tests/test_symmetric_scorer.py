@@ -12,6 +12,7 @@ import torch
 
 from scripts.tracking_benchmark.candidates import build_candidates, in_move_mask
 from scripts.tracking_benchmark.export_symmetric_weights import export_weights
+from scripts.tracking_benchmark.streaming_symmetric import frame_drop_seed
 from scripts.tracking_benchmark.symmetric_model import SymmetricSquareScorer
 
 
@@ -129,3 +130,9 @@ def test_export_symmetric_weights_roundtrip(tmp_path: Path) -> None:
         meta = payload["tensors"][name]
         decoded = np.frombuffer(base64.b64decode(meta["data_b64"]), dtype="<f4").reshape(meta["shape"])
         np.testing.assert_allclose(decoded, tensor.numpy(), atol=0)
+
+
+def test_frame_drop_seed_is_the_same_in_every_process() -> None:
+    # Pinned, since a salted hash would only differ between processes
+    assert frame_drop_seed("yunker", "game1") == 3901656239
+    assert frame_drop_seed("yunker", "game2") != frame_drop_seed("yunker", "game1")

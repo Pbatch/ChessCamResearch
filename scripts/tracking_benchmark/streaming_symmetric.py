@@ -17,6 +17,7 @@ import argparse
 import json
 import math
 import time
+import zlib
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -348,6 +349,11 @@ def train_model(
     return model.eval()
 
 
+def frame_drop_seed(channel: str, name: str) -> int:
+    """A game's seed, the same in every process (unlike ``hash``, which Python salts per process for strings)"""
+    return zlib.crc32(f"{channel}/{name}".encode())
+
+
 @torch.inference_mode()
 def replay_play_symmetric(
     model: SymmetricSquareScorer,
@@ -374,8 +380,7 @@ def replay_play_symmetric(
         frame_idxs = np.arange(start_i, end_i, eval_stride, dtype=np.int64)
         if eval_drop > 0.0 and len(frame_idxs) > 1:
             # Deterministic per-game frame drops so A/B comparisons see the exact same dropped frames
-            seed = abs(hash((g.channel, g.name))) % (2**32)
-            drng = np.random.default_rng(seed)
+            drng = np.random.default_rng(frame_drop_seed(g.channel, g.name))
             keep_m = drng.random(len(frame_idxs)) >= eval_drop
             keep_m[0] = True
             frame_idxs = frame_idxs[keep_m]
