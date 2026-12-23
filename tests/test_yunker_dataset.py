@@ -1,5 +1,6 @@
 """Yunker crop loader (no pixels), and joint training with a source that has no VAL split."""
 
+import contextlib
 import json
 from types import SimpleNamespace
 
@@ -82,23 +83,29 @@ def test_joint_training_needs_some_val_split(monkeypatch):
         module.setup()
 
 
-def test_training_imports_only_the_loaders_it_uses():
-    """The registry loads a dataset's module on first use, so unused loaders (e.g. samryan, python-chess) stay unloaded"""
-    import subprocess
+def _import_training_and_one_loader() -> None:
+    import importlib
     import sys
 
-    code = (
-        "import sys\n"
-        "import camera_chess.chessqueries.train.training_job\n"
-        "from camera_chess.chessqueries.data import DatasetName, get_dataset\n"
-        "from camera_chess.chessqueries.data.base import DATASET_REGISTRY\n"
-        "assert DatasetName.YUNKER not in DATASET_REGISTRY\n"
-        "try:\n"
-        "    get_dataset(DatasetName.YUNKER)\n"
-        "except Exception:\n"
-        "    pass\n"
-        "assert DatasetName.YUNKER in DATASET_REGISTRY\n"
-        "loaded = {m for m in ('chess', 'camera_chess.chessqueries.data.samryan') if m in sys.modules}\n"
-        "assert not loaded, loaded\n"
-    )
-    subprocess.run([sys.executable, "-c", code], check=True)
+    for name in [m for m in sys.modules if m.split(".")[0] in {"camera_chess", "chess"}]:
+        del sys.modules[name]
+    importlib.import_module("camera_chess.chessqueries.train.training_job")
+    data = importlib.import_module("camera_chess.chessqueries.data")
+    registry = importlib.import_module("camera_chess.chessqueries.data.base").DATASET_REGISTRY
+    assert data.DatasetName.YUNKER not in registry
+    with contextlib.suppress(Exception):  # its files may be absent
+        data.get_dataset(data.DatasetName.YUNKER)
+    assert data.DatasetName.YUNKER in registry
+    loaded = {"chess", "camera_chess.chessqueries.data.samryan"} & sys.modules.keys()
+    assert not loaded, loaded
+
+
+def test_training_imports_only_the_loaders_it_uses():
+    """The registry loads a dataset's module on first use, so unused loaders (e.g. samryan, python-chess) stay unloaded"""
+    import multiprocessing
+
+    # A forked process has torch loaded already, which a new one would spend seconds on
+    process = multiprocessing.get_context("fork").Process(target=_import_training_and_one_loader)
+    process.start()
+    process.join()
+    assert process.exitcode == 0
