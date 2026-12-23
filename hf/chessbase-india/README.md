@@ -91,12 +91,13 @@ don't match (a download of another encoding, or frames out of step) is reported.
 
 | Split | Frames | Positions | Games | Videos |
 | :--- | ---: | ---: | ---: | ---: |
-| train | 19,195 | 7,528 | 148 | 148 |
-| validation | 2,442 | 1,024 | 21 | 21 |
-| test | 2,570 | 981 | 21 | 21 |
+| train | 18,746 | 7,363 | 145 | 145 |
+| validation | 2,742 | 1,073 | 23 | 23 |
+| test | 2,719 | 983 | 22 | 22 |
 
-Splits are by whole video: no video is in two. Test and then validation are each 10% of the frames, as whole videos
-picked by a hash of their ids. Each video holds one game.
+Splits are by whole video: no video is in two. Test and validation are each about 10% of the frames, as whole videos
+picked by a hash of their ids. Videos of the same game, here or in the other ChessCam video datasets, are in the same
+split. Each video holds one game.
 
 ## Frames (`frames`, the default)
 
