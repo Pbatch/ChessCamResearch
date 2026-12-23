@@ -1,0 +1,28 @@
+[project]
+name = "camera-chess-export"
+version = "0.1.0"
+description = "LiteRT export of ChessQueries checkpoints, with its own pinned converter stack"
+license = "PolyForm-Noncommercial-1.0.0"
+# As the exporter's former PEP 723 metadata pinned it; the main project is on 3.13
+requires-python = "==3.12.*"
+dependencies = [
+    "litert-torch==0.11.1",
+    # 0.7.2: later jax lowers GELU to vhlo.fma_v1, which the converter rejects
+    "jax==0.7.2",
+    "jaxlib==0.7.2",
+    "loguru==0.7.3",
+    "numpy",
+    "safetensors",
+    "tflite==2.18.0",
+    "timm==1.0.32",
+    # Matches the main project's torch
+    "torch==2.15.0",
+    "torchao==0.18.0",
+]
+
+[tool.uv]
+# The exporter imports the model code from the repo root (camera_chess/), so nothing is installed
+package = false
+# ai-edge-litert[model-utils] 2.4.1 pins xdsl 0.28.0, which caps typing-extensions below 4.13; torch 2.15
+# needs 4.13 or later. The cap is only declared: the export runs and matches torch with 4.13+.
+override-dependencies = ["typing-extensions>=4.13"]

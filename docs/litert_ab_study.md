@@ -14,6 +14,7 @@ Empirical evaluation of export, quantization, and architectural changes to the d
 | **Too small: 2 layers or `dim=192, ff=384`** | Yes | 16.9–19.4 MB FP16 (9.2–9.7 MB WO-INT8) | -12% to -20% @ 1T | **-1.4% to -1.5%** ChessReD val exact boards | **Skip (accuracy cliff)** |
 | **NHWC normalize + zero-copy `encode_cnn` flatten** | No | 23.90 MB | Within noise (-4 `TRANSPOSE` ops: 31 → 27) | Bit-for-bit identical | Optional cleanup |
 | **Fused decoder attention (`odml.scaled_dot_product_attention`)** | No | 23.88 MB | Neutral on CPU (-20 `TRANSPOSE`, -10 `BATCH_MATMUL`) | Bit-for-bit identical | **Useful for WebGPU**, free on CPU |
+| **Static INT8 + residual-stream equalization (`export_litert.py --int8`)** | No | 21.8 → 12.0 MB (-45%) | **-24.5% wasm 1T / -25.7% wasm 4T** (v5); -6% / -13% native | ChessQ Test boards unchanged (28/100), squares -0.5% | **Candidate**: needs the position head and a phone check ([QUANTIZATION.md](QUANTIZATION.md#residual-stream-equalization)) |
 
 ### Current Parameter Breakdown (`v3` baseline)
 - **Encoder (`mobilenetv4_conv_medium`, strides 16 & 32)**: `7.20M` (61.4%)
@@ -85,6 +86,12 @@ To isolate decoder capacity without running 6 full multi-dataset trainings, stri
 2. **Half-FFN (`ff_dim = 2×dim = 512`) is a free win**: Cutting decoder FFN width in half saved 1.05M parameters (-25% decoder weights) and ~5% latency while improving ChessReD exact-board accuracy by **+0.59%**.
 3. **`comboA` (`FPN + dim=256 + 3 layers + ff_dim=512`) hits the Pareto sweet spot**: Cuts decoder parameters by **43.5%**, MACs by **10.3%**, CPU latency by **~11%** across 1T/4T/8T, and `.tflite` size to **10.86 MB** with weight-only INT8 (a **54.6% size reduction** vs. the current 23.91 MB FP16 release) while matching baseline accuracy (`-0.14%` exact boards).
 4. **Do not shrink below 3 layers or `dim=256`**: Both `shallow2` (2 layers) and `comboB` (`dim=192, ff=384`) cross an accuracy cliff of **-1.4% to -1.5% exact boards**.
+
+---
+
+## Experiment 3: Full Static INT8 (Trained `v5` Weights)
+
+Moved to [QUANTIZATION.md](QUANTIZATION.md#residual-stream-equalization): the PT2E static INT8 export with residual-stream equalization (`uv run --project export python export/export_litert.py CKPT OUT --int8 CALIBRATION`), its accuracy against the shipped file and AI Edge Quantizer's `enc_wo`, and its latency.
 
 ---
 
