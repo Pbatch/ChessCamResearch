@@ -50,11 +50,11 @@ from camera_chess.videos.make_training_data import (
     positions,
     video_meta,
 )
-from camera_chess.videos.sources import VIDEO_SOURCES, VideoSource
+from camera_chess.videos.sources import PENDING_SOURCES, VIDEO_SOURCES, VideoSource
 from camera_chess.videos.splits import load_splits, split_of
 
 Source = VideoSource
-SOURCES = VIDEO_SOURCES
+SOURCES = VIDEO_SOURCES | PENDING_SOURCES
 # The source being built, set by main; Yunker unless --source
 SOURCE = SOURCES["yunker"]
 SPLITS = ("train", "validation", "test")

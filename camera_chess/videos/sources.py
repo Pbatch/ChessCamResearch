@@ -115,9 +115,19 @@ VIDEO_SOURCES: dict[str, VideoSource] = {
     )
 }
 
-# Channels being harvested and labelled that have no crops yet, so are not in VIDEO_SOURCES (which feeds training).
-# Move one into VIDEO_SOURCES once make_training_data has written its crops, then run
-# camera_chess.videos.splits.
-PENDING_CHANNELS: dict[str, str] = {
-    "coffeechess": "https://www.youtube.com/@CoffeeChess",
+# Sources still being harvested and labelled, which harvest and make_hf_dataset take but training doesn't, as it would
+# fail without their crops and splits. Move one into VIDEO_SOURCES, and add its DatasetName and VideoCropDataset, once
+# make_training_data has written its crops and camera_chess.videos.splits its splits.
+PENDING_SOURCES: dict[str, VideoSource] = {
+    s.name: s
+    for s in (
+        VideoSource(
+            name="coffeechess",
+            display_name="CoffeeChess",
+            short_label="CoffeeChess",
+            hf_slug="coffeechess",
+            hf_repo="PBatch23888/chesscam-coffeechess",
+            youtube_url="https://www.youtube.com/@CoffeeChess",
+        ),
+    )
 }

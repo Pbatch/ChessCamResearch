@@ -23,9 +23,9 @@ from loguru import logger
 
 from camera_chess.config import get_config
 from camera_chess.videos.config import load_all
-from camera_chess.videos.sources import PENDING_CHANNELS, VIDEO_SOURCES
+from camera_chess.videos.sources import PENDING_SOURCES, VIDEO_SOURCES
 
-CHANNELS = {**{s.name: s.youtube_url for s in VIDEO_SOURCES.values() if s.youtube_url}, **PENDING_CHANNELS}
+CHANNELS = {s.name: s.youtube_url for s in (VIDEO_SOURCES | PENDING_SOURCES).values() if s.youtube_url}
 CHANNEL = CHANNELS["chessflow"]
 DATASET = "chessflow"
 FAST = re.compile(r"blitz|rapid|armageddon|bullet", re.IGNORECASE)

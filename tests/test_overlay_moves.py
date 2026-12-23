@@ -206,7 +206,8 @@ def test_one_dataset_is_read_in_this_process_with_one_classifier(monkeypatch):
     assert written == [("a", [{**game, "read": ("a.mp4", "classifier")}])]
 
 
-def test_nano_falls_back_to_lite_when_unclean(monkeypatch):
+@pytest.mark.parametrize("retry_failed", [False, True])
+def test_lite_retries_an_unclean_read_only_when_asked(monkeypatch, retry_failed):
     built, written = [], []
     monkeypatch.setattr(overlay_moves, "NanoClassifier", lambda: built.append("nano") or "nano")
     monkeypatch.setattr(overlay_moves, "LiteClassifier", lambda: built.append("lite") or "lite")
@@ -220,9 +221,9 @@ def test_nano_falls_back_to_lite_when_unclean(monkeypatch):
         lambda path, roi, classifier: [{**(bad if classifier == "nano" else good), "by": classifier}],
     )
     monkeypatch.setattr(overlay_moves, "write", lambda dataset, games: written.append((dataset, games)))
-    overlay_moves.main(["a"], jobs=1)
-    assert built == ["nano", "lite"]
-    assert written == [("a", [{**good, "by": "lite"}])]
+    overlay_moves.main(["a"], jobs=1, **({"retry_failed": True} if retry_failed else {}))
+    assert built == (["nano", "lite"] if retry_failed else ["nano"])
+    assert written == [("a", [{**good, "by": "lite"} if retry_failed else {**bad, "by": "nano"}])]
 
 
 def test_grid_score_tells_an_overlay_from_an_end_screen_and_the_camera():
