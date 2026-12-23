@@ -125,6 +125,26 @@ def test_only_the_last_position_is_dropped_when_the_overlay_ends_elsewhere(datas
     assert {ply for _, _, _, ply, _, _ in kept} == plies
 
 
+def test_frames_in_an_excluded_range_are_left_out(dataset, monkeypatch):
+    monkeypatch.setattr(make_training_data, "load_game", lambda d: {"moves": ["e2e4"], "times": [10.0]})
+    kept, _ = make_training_data.choose("yunker/x")
+    times = [t for _, t, *_ in kept]
+    config = make_training_data.load_config("yunker/x") | {"exclude": [[0, 1], [times[1] - 0.01, times[1] + 0.01]]}
+    monkeypatch.setattr(make_training_data, "load_config", lambda d: config)
+    kept, _ = make_training_data.choose("yunker/x")
+    assert [t for _, t, *_ in kept] == [times[0], *times[2:]]
+
+
+def test_a_frame_the_video_lacks_moves_to_the_nearest_unused_one():
+    kept = [("a", 4.0, 64, 1, 1.0, 5.0), ("b", 5.0, 64, 1, 2.0, None), ("c", 6.0, 64, 1, 3.0, 3.0)]
+    # Of frames 4, 5 and 6 there is no 5, and 4 and 6 are taken
+    out = make_training_data.on_frames(kept, {2, 4, 6, 7}, 1.0, 10)
+    assert out == [kept[0], ("b", 7.0, 64, 1, 4.0, None), kept[2]]
+    assert make_training_data.on_frames(kept, {4, 5, 6}, 1.0, 10) == kept
+    # The later of two as near
+    assert make_training_data.on_frames(kept[1:2], {4, 6}, 1.0, 10)[0][1] == 6.0
+
+
 def test_probabilities_for_another_region_are_refused(dataset, monkeypatch, tmp_path):
     monkeypatch.setattr(make_training_data, "load_game", lambda d: GAME)
     monkeypatch.setattr(make_training_data, "load_config", lambda d: {"roi": [1, 1, 8, 8], "overlay_roi": [0, 0, 1, 1]})
@@ -139,6 +159,7 @@ def test_each_crop_is_hashed_as_crop_yunker_hashes_it(dataset, monkeypatch, tmp_
     monkeypatch.setattr(make_training_data, "load_game", lambda d: {"moves": ["e2e4"], "times": [10.0]})
     monkeypatch.setattr(make_training_data, "video_meta", lambda p: (len(frames), 4.0, 8, 8))
     monkeypatch.setattr(make_training_data, "read_video_frames", lambda p, indices: [frames[i] for i in indices])
+    monkeypatch.setattr(make_training_data, "frame_indices", lambda p: set(range(len(frames))))
     monkeypatch.setattr(make_training_data, "video_path", lambda d: tmp_path / "x.mp4")
     (tmp_path / "images" / "train").mkdir(parents=True)
     annotations = make_training_data.make("yunker/x", tmp_path)

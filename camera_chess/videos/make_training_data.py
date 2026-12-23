@@ -17,6 +17,9 @@ takeback, a camera cut or a board being reset rather than a hard frame, and a vi
 its frames is left out for a look. Frames the model merely gets a few squares wrong are kept, as those are what the
 data is for. When the overlay ends more than END_MISMATCHES squares off the moves read, the last position is dropped.
 
+A video's `exclude` in video_config.yaml, a list of [start, end] in seconds, leaves out the frames between them, e.g.
+where the camera is moved off the board or a piece is held in the air for long.
+
 Each crop is exactly the 3D board region, as the app crops the region someone draws. The 2D overlay shows the answer,
 so any part of it inside a crop (where it overlaps the board region) is blacked out.
 
@@ -258,7 +261,7 @@ def choose(dataset, checked=True):
         while pos_idx + 1 < len(stood) and t > stood[pos_idx][2]:
             pos_idx += 1
         ply = len(board.move_stack)
-        if ply > last_ply:
+        if ply > last_ply or any(start <= t <= end for start, end in config.get("exclude", [])):
             continue
         since_move = round(t - times[ply - 1], 2)
         until_move = round(times[ply] - t, 2) if ply < len(times) else None
@@ -313,6 +316,34 @@ def read_video_frames(path: Path, indices: list[int]) -> list[np.ndarray]:
     return [by_index[idx] for idx in indices]
 
 
+def frame_indices(path: Path) -> set[int]:
+    """The indices, as crop_yunker's reader numbers frames, that the video has a frame for. A few videos' uneven
+    timestamps skip some."""
+    with av.open(str(path)) as container:
+        stream = container.streams.video[0]
+        assert stream.average_rate is not None and stream.time_base is not None
+        start, rate = stream.start_time or 0, float(stream.time_base) * float(stream.average_rate)
+        return {round((p.pts - start) * rate) for p in container.demux(stream) if p.pts is not None}
+
+
+def on_frames(kept, indices, fps, count):
+    """choose's frames, with any at an index the video has no frame for moved to the nearest unused one it has, the later of
+    two as near"""
+    used = {frame_index(t, fps, count) for _, t, *_ in kept}
+    out = []
+    for board, t, agreement, ply, since_move, until_move in kept:
+        index = frame_index(t, fps, count)
+        if index not in indices:
+            index = min(indices - used, key=lambda i: (abs(i - index), -i))
+            used.add(index)
+            moved = index / fps - t
+            t += moved
+            since_move = round(since_move + moved, 2)
+            until_move = None if until_move is None else round(until_move - moved, 2)
+        out.append((board, t, agreement, ply, since_move, until_move))
+    return out
+
+
 def make(dataset, out_dir, checked=True):
     """The dataset's annotations, with its crops written to out_dir, or [] if its labels look wrong (see choose)"""
     kept, note = choose(dataset, checked)
@@ -321,6 +352,7 @@ def make(dataset, out_dir, checked=True):
     config = load_config(dataset)
     path = video_path(dataset)
     count, fps, width, height = video_meta(path)
+    kept = on_frames(kept, frame_indices(path), fps, count)
     frames = read_video_frames(path, [frame_index(t, fps, count) for _, t, *_ in kept])
     box = crop_box(config["roi"], width, height)
     x, y, w, h = config["roi"]

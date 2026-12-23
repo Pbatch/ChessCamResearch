@@ -46,7 +46,9 @@ from camera_chess.videos.make_training_data import (
     crop_box,
     crop_script,
     frame_index,
+    frame_indices,
     load_game,
+    on_frames,
     positions,
     video_meta,
 )
@@ -109,6 +111,8 @@ def benchmark_frames():
         if len(json.loads(moves_path.read_text())) != 1:
             continue
         kept, note = choose(group)
+        count, fps, _, _ = video_info(group)
+        kept = on_frames(kept, frame_indices(video_path(group)), fps, count)
         logger.info(f"{group}: {len(kept)} frames from {len(load_game(group)['moves'])} moves ({note})")
         out += [
             {

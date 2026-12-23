@@ -86,7 +86,7 @@ match (a download of another encoding, or frames out of step) is reported.
 | Split | Frames | Positions | Games | Videos |
 | :--- | ---: | ---: | ---: | ---: |
 | train | 62,321 | 21,627 | 533 | 502 |
-| validation | 7,074 | 2,518 | 62 | 56 |
+| validation | 7,061 | 2,514 | 62 | 56 |
 | test | 5,085 | 1,770 | 44 | 42 |
 
 Splits are by whole video: no video is in two. Validation is 10% of the frames that aren't test, as whole videos
@@ -154,7 +154,7 @@ with a title over the board.
 Each frame's label was checked against a chess-reading model, trained on none of the test videos
 (`model_agreement`): a frame it disagrees with on more than 16 squares was dropped, as that is a takeback, a camera
 cut or the board being reset rather than a hard frame, and a game losing over 20% of its frames was left out.
-Frames it read a few squares wrong are kept, as those are the hard ones. The test frames and 47,921 of the train
+Frames it read a few squares wrong are kept, as those are the hard ones. The test frames and 47,908 of the train
 and validation frames were checked this way; the other 21,474 come from an earlier build that checked them with an
 earlier model, and have no `model_agreement`.
 
