@@ -5,7 +5,6 @@ import inspect
 import json
 import os
 import tarfile
-import tomllib
 from dataclasses import asdict, fields
 from pathlib import Path
 from typing import Any
@@ -44,16 +43,8 @@ def _trainer_class(trainer: Mock) -> Mock:
     return cls
 
 
-def test_modal_image_matches_local_environment() -> None:
-    """The Modal image pins its own copy of the training dependencies, so check they match .python-version and uv.lock"""
-    launcher = _load_launcher()
-    root = SCRIPT.parents[1]
-    assert launcher.PYTHON_VERSION == (root / ".python-version").read_text().strip()
-    locked = {
-        package["name"]: package["version"] for package in tomllib.loads((root / "uv.lock").read_text())["package"]
-    }
-    pinned = dict(requirement.split("==") for requirement in launcher.TRAINING_PACKAGES)
-    assert pinned == {name: locked[name] for name in pinned}
+def test_modal_image_uses_the_local_python_version() -> None:
+    assert _load_launcher().PYTHON_VERSION == (SCRIPT.parents[1] / ".python-version").read_text().strip()
 
 
 def test_training_submission_saves_call_id_without_waiting(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

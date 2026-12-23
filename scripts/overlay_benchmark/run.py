@@ -16,9 +16,9 @@ Metrics per source and overall:
 Writes detailed per-video results to scripts/overlay_benchmark/results.json.
 
 Usage:
-  uv run python -m scripts.overlay_benchmark.run --detector yolo26n
-  uv run python -m scripts.overlay_benchmark.run --detector baseline --detector yolo26n --max-pos 10 --max-neg 5
-  uv run python -m scripts.overlay_benchmark.run --source chessflow --all
+  uv run --group onnx python -m scripts.overlay_benchmark.run --detector yolo26n
+  uv run --group onnx python -m scripts.overlay_benchmark.run --detector baseline --detector yolo26n --max-pos 10 --max-neg 5
+  uv run --group onnx python -m scripts.overlay_benchmark.run --source chessflow --all
 """
 
 import argparse

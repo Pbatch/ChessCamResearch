@@ -146,8 +146,6 @@ dependencies = [
     { name = "huggingface-hub", marker = "sys_platform == 'linux'" },
     { name = "loguru", marker = "sys_platform == 'linux'" },
     { name = "numpy", marker = "sys_platform == 'linux'" },
-    { name = "onnx", marker = "sys_platform == 'linux'" },
-    { name = "onnxruntime-gpu", extra = ["cuda", "cudnn"], marker = "sys_platform == 'linux'" },
     { name = "opencv-python", marker = "sys_platform == 'linux'" },
     { name = "orjson", marker = "sys_platform == 'linux'" },
     { name = "osfclient", marker = "sys_platform == 'linux'" },
@@ -176,6 +174,10 @@ modal = [
     { name = "modal", marker = "sys_platform == 'linux'" },
     { name = "wandb", marker = "sys_platform == 'linux'" },
 ]
+onnx = [
+    { name = "onnx", marker = "sys_platform == 'linux'" },
+    { name = "onnxruntime-gpu", extra = ["cuda", "cudnn"], marker = "sys_platform == 'linux'" },
+]
 synthetic = [
     { name = "bpy", marker = "sys_platform == 'linux'" },
 ]
@@ -183,6 +185,8 @@ tensorrt = [
     { name = "tensorrt-cu13", marker = "sys_platform == 'linux'" },
 ]
 yolo = [
+    { name = "onnx", marker = "sys_platform == 'linux'" },
+    { name = "onnxruntime-gpu", extra = ["cuda", "cudnn"], marker = "sys_platform == 'linux'" },
     { name = "ultralytics", marker = "sys_platform == 'linux'" },
 ]
 
@@ -194,8 +198,6 @@ requires-dist = [
     { name = "huggingface-hub", specifier = "==2.4.0" },
     { name = "loguru", specifier = "==0.7.3" },
     { name = "numpy", specifier = "==2.5.4" },
-    { name = "onnx", specifier = "==1.23.2" },
-    { name = "onnxruntime-gpu", extras = ["cuda", "cudnn"], specifier = "==1.31.1" },
     { name = "opencv-python", specifier = "==4.11.0.86" },
     { name = "orjson", specifier = "==3.13.0" },
     { name = "osfclient", specifier = "==0.0.5" },
@@ -224,9 +226,17 @@ modal = [
     { name = "modal", specifier = "==1.6.2" },
     { name = "wandb", specifier = "==0.22.3" },
 ]
+onnx = [
+    { name = "onnx", specifier = "==1.23.2" },
+    { name = "onnxruntime-gpu", extras = ["cuda", "cudnn"], specifier = "==1.31.1" },
+]
 synthetic = [{ name = "bpy", specifier = "==5.2.3" }]
 tensorrt = [{ name = "tensorrt-cu13", specifier = ">=10,<11" }]
-yolo = [{ name = "ultralytics", specifier = "==8.4.197" }]
+yolo = [
+    { name = "onnx", specifier = "==1.23.2" },
+    { name = "onnxruntime-gpu", extras = ["cuda", "cudnn"], specifier = "==1.31.1" },
+    { name = "ultralytics", specifier = "==8.4.197" },
+]
 
 [[package]]
 name = "cattrs"

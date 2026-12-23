@@ -9,7 +9,8 @@ shows a 3D board gets neither box, as it can't be used, and what looks like an o
 A `roi` is saved with `roi_auto: true`, which keeps it out of the model's training data. Saving the video in
 roi_labeller clears it. A hand-drawn `roi` is never replaced.
 
-Usage: python -m camera_chess.videos.find_boards [-d yunker/<id> ...] [--source coffeechess] [--overwrite] [--check]
+Usage: uv run --group onnx python -m camera_chess.videos.find_boards [-d yunker/<id> ...] [--source coffeechess]
+           [--overwrite] [--check]
 With no -d, every usable non-clip video under data/ (or --source) missing either box. --overwrite also redoes boxes
 already there, except a hand-drawn roi. --check compares with the overlay_roi and hand-drawn roi, and writes nothing.
 """

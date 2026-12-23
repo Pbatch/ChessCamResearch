@@ -14,7 +14,7 @@ With --check-images it then runs the exported model on onnxruntime's CUDA provid
 and compares its argmax against PyTorch on the same inputs.
 
 Usage:
-    uv run python -m scripts.export_onnx \
+    uv run --group onnx python -m scripts.export_onnx \
         models/chessq-mnv4-conv-m-320-v3-fp32.safetensors \
         dist/chessq-mnv4-conv-m-320-v3-fp16.onnx \
         --check-images 'data/chesscam/images/test/*.jpg'

@@ -15,9 +15,11 @@ uv run --project export pytest export/tests  # the LiteRT exporter, in its own e
 uv run pre-commit install  # once: ruff, ty and uv lock --check on each commit
 ```
 
-`onnxruntime-gpu` brings its own CUDA and cuDNN as pip packages, so only an NVIDIA driver is needed for the GPU.
+CUDA and cuDNN come as pip packages, so only an NVIDIA driver is needed for the GPU.
 
-The heaviest dependencies are in groups, so `uv sync` leaves them out; add `--group <name>` (or `--all-groups`) for:
+Dependencies that only some tools need are in groups, so `uv sync` leaves them out; add `--group <name>` (or
+`--all-groups`) for:
+* `onnx` - ONNX and ONNX Runtime, for `scripts/export_onnx.py`, `scripts/export_tensorrt.py` and finding boards in videos (`camera_chess/videos/find_boards.py`)
 * `synthetic` - Blender as a module (`bpy`), for `camera_chess/synthetic/`
 * `tensorrt` - TensorRT, for `camera_chess/videos/chesscam_model.py`
 * `yolo` - Ultralytics, for training the 2D overlay and 3D board detector (`scripts/overlay_benchmark/train_yolo.py`)

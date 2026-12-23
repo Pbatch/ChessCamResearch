@@ -28,7 +28,6 @@ Resume a stopped run from its last checkpoint with the same run name and setting
 """
 
 import json
-import tomllib
 from dataclasses import asdict, fields
 from datetime import UTC, datetime
 from pathlib import Path
@@ -40,44 +39,14 @@ from loguru import logger
 app = modal.App("chessqueries-training")
 volume = modal.Volume.from_name("chessqueries-training", create_if_missing=True)
 REPO_ROOT = Path(__file__).resolve().parents[1]
-TRAINING_PACKAGE_NAMES = (
-    "torch",
-    "torchvision",
-    "timm",
-    "pytorch-lightning",
-    "torchmetrics",
-    "safetensors",
-    "wandb",
-    "numpy",
-    "pillow",
-    "tqdm",
-    "requests",
-    "pydantic",
-    "pydantic-settings",
-    "python-dotenv",
-    "loguru",
-    # Image decoding (opencv-python) and the Digitizer, Fenit and Samryan loaders
-    "chess",
-    "opencv-python",
-)
-
-
-def _read_local_environment() -> tuple[str, tuple[str, ...]]:
-    """Read Python and package pins from .python-version and uv.lock so Modal matches local uv."""
-    py_file = REPO_ROOT / ".python-version"
-    lock_file = REPO_ROOT / "uv.lock"
-    if not py_file.is_file() or not lock_file.is_file():
-        return "3.13", ()
-    py_version = py_file.read_text().strip()
-    locked = {pkg["name"]: pkg["version"] for pkg in tomllib.loads(lock_file.read_text())["package"]}
-    return py_version, tuple(f"{name}=={locked[name]}" for name in TRAINING_PACKAGE_NAMES)
-
-
-PYTHON_VERSION, TRAINING_PACKAGES = _read_local_environment()
+# Modal imports this module in the container too, where .python-version isn't there and the image is already built
+_python_version_file = REPO_ROOT / ".python-version"
+PYTHON_VERSION = _python_version_file.read_text().strip() if _python_version_file.is_file() else "3.13"
 image = (
     modal.Image.debian_slim(python_version=PYTHON_VERSION)
     .apt_install("libgl1", "libglib2.0-0")  # for opencv-python
-    .uv_pip_install(*TRAINING_PACKAGES)
+    # Every package at its uv.lock version: the main dependencies and the modal group (for W&B), without dev
+    .uv_sync(str(REPO_ROOT), groups=["modal"], extra_options="--no-default-groups")
     .add_local_python_source("camera_chess")
     # add_local_python_source ships only .py files; CVChess's labels are vendored JSON
     .add_local_dir("camera_chess/chessqueries/data/resources", "/root/camera_chess/chessqueries/data/resources")

@@ -22,6 +22,13 @@ repos:
         language: system
         files: ^(pyproject\.toml|uv\.lock)$
         pass_filenames: false
+      # The LiteRT exporter is its own uv project
+      - id: uv-lock-export
+        name: uv lock --check (export)
+        entry: uv lock --check --project export
+        language: system
+        files: ^export/(pyproject\.toml|uv\.lock)$
+        pass_filenames: false
       - id: ruff-check
         name: ruff check
         entry: uv run --locked ruff check --fix
