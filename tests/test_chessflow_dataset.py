@@ -31,17 +31,19 @@ def test_registered():
     assert DATASET_REGISTRY[DatasetName.CHESSFLOW] is ChessFlow
 
 
-def test_loads_each_split(tmp_path):
-    _crops(tmp_path, ["train", "train", "val", "test"])
+def test_loads_each_frozen_split_whatever_the_crops_say(tmp_path, video_splits):
+    _crops(tmp_path, ["train"] * 4)
+    video_splits({"chessflow": {"v0": "train", "v1": "train", "v2": "val", "v3": "test"}})
     ds = ChessFlow(tmp_path)
     assert ds.splits == (Split.TRAIN, Split.VAL, Split.TEST)
     sizes = {split: len(ds.torch_dataset(split).samples) for split in ds.splits}
     assert sizes == {Split.TRAIN: 2, Split.VAL: 1, Split.TEST: 1}
 
 
-def test_refuses_crops_without_their_splits(tmp_path):
+def test_refuses_crops_of_a_video_with_no_frozen_split(tmp_path, video_splits):
     _crops(tmp_path, ["train", "train"])
-    with pytest.raises(ValueError, match="make_hf_dataset"):
+    video_splits({"chessflow": {"v0": "train"}})
+    with pytest.raises(ValueError, match="chessflow/v1 has no split"):
         ChessFlow(tmp_path)
 
 

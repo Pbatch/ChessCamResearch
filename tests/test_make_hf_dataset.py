@@ -47,12 +47,15 @@ def test_a_frame_labelled_twice_is_refused(videos):
         make_hf_dataset.rows([a, a], CONFIG, [None, None])
 
 
-def test_validation_holds_out_whole_videos_until_it_has_its_share():
-    records = [{"video_id": v} for v in "aaaabbbbccddeeeeffffgggghhhhiiiijjjj"]
-    train, validation = make_hf_dataset.hold_out(records, 0.1)
-    assert 0.1 * len(records) <= len(validation) < 0.25 * len(records)
-    assert not {r["video_id"] for r in train} & {r["video_id"] for r in validation}
-    assert make_hf_dataset.hold_out(records, 0.1) == (train, validation)
+def test_records_go_to_their_videos_frozen_split(video_splits):
+    video_splits({"chessflow": {"a": "test", "b": "val", "c": "train"}})
+    records = [{"video_id": v} for v in "abcc"]
+    splits = make_hf_dataset.frozen_splits(records, "chessflow")
+    assert {k: [r["video_id"] for r in v] for k, v in splits.items()} == {
+        "train": ["c", "c"],
+        "validation": ["b"],
+        "test": ["a"],
+    }
 
 
 def test_a_frame_knows_its_ply_and_how_far_it_is_from_the_moves(monkeypatch):

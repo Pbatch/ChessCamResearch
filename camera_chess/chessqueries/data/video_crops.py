@@ -1,5 +1,6 @@
 """YouTube video-crop datasets: 3D board crops labelled from each video's 2D overlay by
-``camera_chess/videos/make_training_data.py``, with train/val/test splits by whole video.
+``camera_chess/videos/make_training_data.py``, with train/val/test splits by whole video, from the committed
+``resources/video_splits.json`` (``camera_chess/videos/splits.py``), not the ``split`` in annotations.json.
 
 All YouTube sources share :class:`VideoCropDataset` and are configured in
 ``camera_chess/videos/sources.py``.
@@ -14,7 +15,7 @@ from pathlib import Path
 from camera_chess.chessqueries.core import Board, Split
 from camera_chess.chessqueries.data.base import BoardSample, ChessDataset, DatasetName
 from camera_chess.config import get_config
-from camera_chess.videos.sources import VIDEO_SOURCES
+from camera_chess.videos.splits import load_splits, split_of
 
 
 class VideoCropDataset(ChessDataset):
@@ -30,12 +31,9 @@ class VideoCropDataset(ChessDataset):
                 f"{annotations_path} not found; build it with camera_chess.videos.make_training_data"
             )
         self._annotations = json.loads(annotations_path.read_text())
-        source = VIDEO_SOURCES[self.name.value]
-        if source.require_splits and all(a["split"] == Split.TRAIN.value for a in self._annotations):
-            raise ValueError(
-                f"{annotations_path} has no val or test crops; write their splits with "
-                f"camera_chess.videos.make_hf_dataset --source {self.name.value}"
-            )
+        splits = load_splits()
+        for a in self._annotations:
+            a["split"] = split_of(splits, self.name.value, a["group"])
         # Not frozen like the paper datasets: the conversion decides the counts
         counts = Counter(a["split"] for a in self._annotations)
         self.expected_samples = {split: counts[split.value] for split in self.splits}

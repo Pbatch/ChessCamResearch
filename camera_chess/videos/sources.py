@@ -27,10 +27,8 @@ class VideoSource:
     hf_slug: str
     hf_repo: str
     youtube_url: str | None = None
-    # True when test split comes from data/<name>/benchmark.txt instead of whole-video holdout.
+    # True when the test split is the videos of data/<name>/benchmark.txt, not held out by a hash of their ids.
     benchmark: bool = False
-    # True when the loader requires val/test splits written by make_hf_dataset.
-    require_splits: bool = True
 
     @property
     def prefix(self) -> str:
@@ -73,7 +71,6 @@ VIDEO_SOURCES: dict[str, VideoSource] = {
             hf_slug="yunker-chess",
             hf_repo="PBatch23888/chesscam-yunker",
             benchmark=True,
-            require_splits=False,
         ),
         VideoSource(
             name="chessflow",
@@ -119,7 +116,8 @@ VIDEO_SOURCES: dict[str, VideoSource] = {
 }
 
 # Channels being harvested and labelled that have no crops yet, so are not in VIDEO_SOURCES (which feeds training).
-# Move one into VIDEO_SOURCES once make_training_data and make_hf_dataset have written its crops and splits.
+# Move one into VIDEO_SOURCES once make_training_data has written its crops, then run
+# camera_chess.videos.splits.
 PENDING_CHANNELS: dict[str, str] = {
     "coffeechess": "https://www.youtube.com/@CoffeeChess",
 }
