@@ -8,6 +8,9 @@
 /models/
 /segmentation/
 
+# Personal notes, kept locally only
+/docs/*.md
+
 *.tar.gz
 *.jpg
 *.png

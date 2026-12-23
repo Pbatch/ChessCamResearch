@@ -38,7 +38,6 @@ gitignored `data/`; tests that need one skip when it isn't there.
 * `benchmarks/` - model registry (`models.json`) and canonical image/video evaluation JSONs
 * `hf/` - Hugging Face model and dataset cards (`chesscam-mobilenetv4/`, `yunker-chess/`, etc.)
 * `export/` - the LiteRT exporter (`export_litert.py`), a separate uv project with its own pinned converter stack: `uv run --project export python export/export_litert.py CKPT OUT [--int8 CALIBRATION]`
-* `docs/` - architecture and export studies (e.g. `litert_ab_study.md`, `QUANTIZATION.md`)
 
 ## Licenses
 This repo is under `LICENSE` (PolyForm Noncommercial 1.0.0), the license the ChessQueries code came with
