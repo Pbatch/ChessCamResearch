@@ -13,6 +13,8 @@ concurrency:
 env:
   # One thread per pytest worker, so that the workers' torch threads don't compete for the cores
   OMP_NUM_THREADS: 1
+  # So that uv run keeps the CPU-only packages of install_cpu.sh
+  UV_NO_SYNC: 1
 
 jobs:
   checks:
@@ -23,9 +25,9 @@ jobs:
         with:
           # Restoring the multi-GB cache takes longer than downloading the packages again
           enable-cache: false
-      # --locked fails if uv.lock is out of date with pyproject.toml
+      # Fails if uv.lock is out of date with pyproject.toml
       # The onnx group is for the ONNX export tests, which skip without it
-      - run: uv sync --locked --group onnx
+      - run: .github/install_cpu.sh . --group onnx
       - run: uv lock --check --project export
       - run: uv run ruff check .
       - run: uv run ruff format --check .
@@ -42,5 +44,5 @@ jobs:
         with:
           # Restoring the multi-GB cache takes longer than downloading the packages again
           enable-cache: false
-      - run: uv sync --project export --locked
+      - run: .github/install_cpu.sh export
       - run: uv run --project export pytest export/tests
