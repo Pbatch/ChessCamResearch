@@ -125,7 +125,8 @@ def read_frames(
 ) -> Iterator[tuple[int, np.ndarray]]:
     """Each of the sorted frame indices found in the video, with its BGR frame; frames are numbered from the first
     at `fps`. Decodes on from the keyframe before each frame wanted, seeking over the stretches between, and knows
-    frames by their timestamps, so each is the frame reading them all in order would give"""
+    frames by their timestamps, so each is the frame reading them all in order would give. Unwanted frames that no
+    other frame needs (most B-frames, about half of a video) aren't decoded, which halves the work"""
     stream = container.streams.video[0]
     start, tick = stream.start_time or 0, float(stream.time_base)
 
@@ -139,13 +140,20 @@ def read_frames(
     def keyframe_before(index: int) -> int:
         return max(bisect.bisect_right(key_indices, index) - 1, 0)
 
+    def decode_wanted(wanted: set[int]) -> Iterator[av.VideoFrame]:
+        for packet in container.demux(stream):
+            needed = packet.pts is None or index_of(packet.pts) in wanted
+            stream.codec_context.skip_frame = "DEFAULT" if needed else "NONREF"
+            yield from packet.decode()
+
     if not keyframes:
         return
     # One seek for each keyframe that has frames wanted after it, decoding on until they have all been found
     for k, group in itertools.groupby(indices, key=keyframe_before):
         pending = deque(group)
+        wanted = set(pending)
         container.seek(keyframes[k], stream=stream)
-        for frame in container.decode(stream):
+        for frame in decode_wanted(wanted):
             if frame.pts is None:
                 continue
             decoded = index_of(frame.pts)
