@@ -3,7 +3,7 @@ of it, the board region to crop and the FEN, with no images, so the crops can be
 hf/yunker-chess/crop_yunker.py. Beside the frames, a table of the games, with each move and when it was played.
 
 train and validation: the frames in data/yunker_crops/annotations.json (camera_chess.videos.make_training_data), as
-trained on, with VALIDATION of them held out by whole video.
+trained on, split by whole video as camera_chess.videos.splits has frozen them.
 test: the games scored by the tracker replay (data/yunker/benchmark.txt), which are never trained on, with their
 frames chosen and checked against MODEL as make_training_data chooses them.
 
@@ -15,7 +15,7 @@ make_training_data's crop_hash for train and validation, and of the crop decoded
 
 --source chessflow builds ChessFlow (hf/chessflow) the same way from
 data/chessflow_crops, the videos of ChessFlow (camera_chess.videos.harvest). It has no benchmark
-games, so test is held out by whole video like validation, and its crop script is crop_yunker.py with the names and
+games, so test is from the frozen splits like validation, and its crop script is crop_yunker.py with the names and
 Hub repo changed (see SOURCES), so its crops and crop_hash are made the same way. Each crop's split is written back to
 the crops' annotations.json, for ChessQueries' loader (write_crop_splits).
 
@@ -25,7 +25,6 @@ Writes <out>/data/{train,validation,test}.jsonl and <out>/games/{train,validatio
 """
 
 import argparse
-import hashlib
 import json
 import multiprocessing
 import shutil
@@ -52,13 +51,12 @@ from camera_chess.videos.make_training_data import (
     video_meta,
 )
 from camera_chess.videos.sources import VIDEO_SOURCES, VideoSource
+from camera_chess.videos.splits import load_splits, split_of
 
 Source = VideoSource
 SOURCES = VIDEO_SOURCES
 # The source being built, set by main; Yunker unless --source
 SOURCE = SOURCES["yunker"]
-# The share of the trained-on frames held out for validation, by whole video
-VALIDATION = 0.1
 SPLITS = ("train", "validation", "test")
 # Processes the videos are decoded and the crops read in
 WORKERS = 8
@@ -260,19 +258,6 @@ def rows(annotations, config, hashes):
     return out
 
 
-def hold_out(records, share):
-    """(kept, held out): whole videos, in an order set by their ids, held out until they have `share` of the frames"""
-    by_video = Counter(r["video_id"] for r in records)
-    order = sorted(by_video, key=lambda v: hashlib.sha256(v.encode()).hexdigest())
-    held, frames = set(), 0
-    for video in order:
-        if frames >= share * len(records):
-            break
-        held.add(video)
-        frames += by_video[video]
-    return [r for r in records if r["video_id"] not in held], [r for r in records if r["video_id"] in held]
-
-
 def game_rows(groups, starts):
     """Each group's game: its moves, and when the 2D overlay showed each, in the YouTube video"""
     out = []
@@ -313,6 +298,16 @@ def game_rows(groups, starts):
 CROP_SPLITS = {"train": "train", "validation": "val", "test": "test"}
 
 
+def frozen_splits(records, source):
+    """{split: its records}, by the split camera_chess.videos.splits has frozen for each record's video"""
+    frozen = load_splits()
+    out = {split: [] for split in SPLITS}
+    names = {crop_split: split for split, crop_split in CROP_SPLITS.items()}
+    for r in records:
+        out[names[split_of(frozen, source, r["video_id"])]].append(r)
+    return out
+
+
 def write_crop_splits(crops_dir, annotations, splits):
     """Writes each crop's split, by its video, into make_training_data's annotations.json, so ChessQueries' loader
     (camera_chess.chessqueries.data.chessflow) trains, validates and tests on the same videos as the dataset's splits
@@ -345,14 +340,14 @@ def main(crops_dir, out_dir, source="yunker"):
     records = rows(trained, config, crop_hashes(trained, config))
     if SOURCE.benchmark:
         test = benchmark_frames()
-        train, validation = hold_out(records, VALIDATION)
         test_records = rows(test, config, crop_hashes(test, config))
+        # The crops may hold the benchmark's frames too
+        tested = {r["video_id"] for r in test_records}
+        records = [r for r in records if r["video_id"] not in tested]
     else:
-        # Whole videos, VALIDATION of the frames each, for test and then validation
-        test = []
-        rest, test_records = hold_out(records, VALIDATION)
-        train, validation = hold_out(rest, VALIDATION / (1 - VALIDATION))
-    splits = {"train": train, "validation": validation, "test": test_records}
+        test, test_records = [], []
+    splits = frozen_splits(records, source)
+    splits["test"] += test_records
     if not SOURCE.benchmark:
         write_crop_splits(crops_dir, trained, splits)
     videos = {split: {r["video_id"] for r in records} for split, records in splits.items()}

@@ -1,5 +1,17 @@
+import json
+
 import pytest
 from loguru import logger
+
+
+@pytest.fixture
+def video_splits(tmp_path_factory, monkeypatch):
+    """Makes the frozen video splits the ones it is called with, as {source: {video id: split}}"""
+    from camera_chess.videos import splits
+
+    path = tmp_path_factory.mktemp("splits") / "video_splits.json"
+    monkeypatch.setattr(splits.load_splits, "__defaults__", (path,))
+    return lambda frozen: path.write_text(json.dumps(frozen))
 
 
 @pytest.fixture

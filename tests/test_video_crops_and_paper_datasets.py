@@ -11,15 +11,7 @@ import pytest
 from camera_chess.chessqueries.core import Board, Piece, Split, Square
 from camera_chess.chessqueries.data.chesscog import ChessCog
 from camera_chess.chessqueries.data.chessred import ChessReD
-from camera_chess.chessqueries.data.video_crops import (
-    AnnaCramling,
-    CharlotteChess,
-    ChessBaseIndia,
-    ChessFlow,
-    MaDDChessClub,
-    Yunker,
-)
-from camera_chess.videos.sources import VIDEO_SOURCES
+from camera_chess.chessqueries.data.video_crops import AnnaCramling, Yunker
 
 START_FEN = chess.STARTING_BOARD_FEN
 START_BOARD = Board.from_fen(START_FEN)
@@ -35,27 +27,8 @@ def test_video_crop_dataset_missing_annotations_raises(tmp_path: Path) -> None:
         Yunker(root=tmp_path)
 
 
-def test_video_crop_dataset_requires_val_or_test_when_configured(tmp_path: Path) -> None:
-    require_splits_cls = next(
-        cls
-        for cls in (Yunker, ChessFlow, AnnaCramling, CharlotteChess, ChessBaseIndia, MaDDChessClub)
-        if VIDEO_SOURCES[cls.name.value].require_splits
-    )
-    ann = [
-        {
-            "image": "images/a.jpg",
-            "fen": START_FEN,
-            "split": "train",
-            "group": "vid1",
-            "box": [0, 0, 100, 100],
-        }
-    ]
-    (tmp_path / "annotations.json").write_text(json.dumps(ann))
-    with pytest.raises(ValueError, match="no val or test crops"):
-        require_splits_cls(root=tmp_path)
-
-
-def test_video_crop_dataset_loads_splits_and_metadata(tmp_path: Path) -> None:
+def test_video_crop_dataset_loads_splits_and_metadata(tmp_path: Path, video_splits) -> None:
+    video_splits({"anna_cramling": {"vid_a": "train", "vid_b": "val", "vid_c": "test"}})
     ann = [
         {
             "image": "images/train_0.jpg",

@@ -29,7 +29,8 @@ def test_registered():
     assert DATASET_REGISTRY[DatasetName.YUNKER] is Yunker
 
 
-def test_loads_train_crops_with_their_board_box(tmp_path):
+def test_loads_train_crops_with_their_board_box(tmp_path, video_splits):
+    video_splits({"yunker": {"abc": "train"}})
     _crops(tmp_path, ["yunker_abc_001000", "yunker_abc_002000"])
     ds = Yunker(tmp_path)
     assert ds.splits == (Split.TRAIN, Split.VAL, Split.TEST)
