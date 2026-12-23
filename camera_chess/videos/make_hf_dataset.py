@@ -194,11 +194,14 @@ def crop_hashes(annotations, config):
 
 @cache
 def game_positions(group):
-    """(the seconds the overlay showed each move, [(ply, placement, start, end) of each position]) of the group's
-    game, in the group's video seconds (fallback for older annotations without ply/since_move/until_move)"""
+    """(the seconds the board changed at each move, [(ply, placement, start, end) of each position]) of the group's
+    game, in the group's video seconds: when the overlay showed each move, plus the source's offset (fallback for older
+    annotations without ply/since_move/until_move)"""
     game = load_game(group)
-    changes = list(game["times"])
-    return changes, [(len(board.move_stack), board.board_fen(), start, end) for board, start, end in positions(game)]
+    changes = [t + SOURCE.offset for t in game["times"]]
+    return changes, [
+        (len(board.move_stack), board.board_fen(), start, end) for board, start, end in positions(game, times=changes)
+    ]
 
 
 def move_context(group, t, fen):
