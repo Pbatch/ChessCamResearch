@@ -7,11 +7,11 @@ import torch
 
 from camera_chess.chessqueries.models.browser import RGBANormalize
 from scripts.export_tensorrt import export
-from tests.checkpoints import CNN, DINOV3, VIT, write_checkpoint
+from tests.checkpoints import CNN, SHORT_DINOV3, VIT, write_checkpoint
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize(("encoder", "fpn_fuse"), [(CNN, True), (CNN, False), (VIT, False), (DINOV3, False)])
+@pytest.mark.parametrize(("encoder", "fpn_fuse"), [(CNN, True), (CNN, False), (VIT, False), (SHORT_DINOV3, False)])
 def test_the_onnx_model_matches_pytorch(tmp_path, encoder, fpn_fuse):
     checkpoint, output = tmp_path / "model.safetensors", tmp_path / "out" / "model.onnx"
     model = write_checkpoint(checkpoint, encoder, fpn_fuse=fpn_fuse)

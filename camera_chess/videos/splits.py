@@ -15,6 +15,7 @@ import argparse
 import hashlib
 import json
 from collections import Counter, defaultdict
+from collections.abc import Hashable
 from collections.abc import Set as AbstractSet
 from pathlib import Path
 
@@ -38,6 +39,8 @@ SAME_GAME = 0.5
 MIN_SHARED = 5
 
 Splits = dict[str, dict[str, str]]
+# A piece placement, as bitboards: the white pieces, then each piece type
+Position = tuple[int, ...]
 
 
 def video_of(group: str) -> str:
@@ -59,7 +62,7 @@ def split_of(splits: Splits, source: str, group: str) -> str:
         ) from None
 
 
-def late_positions(moves: list[str]) -> set[str]:
+def late_positions(moves: list[str]) -> set[Position]:
     """The piece placements after OPENING_PLIES"""
     import chess  # here so that loading a dataset doesn't import it
 
@@ -68,11 +71,13 @@ def late_positions(moves: list[str]) -> set[str]:
     for ply, move in enumerate(moves, 1):
         board.push_uci(move)
         if ply > OPENING_PLIES:
-            out.add(board.board_fen())
+            # What board_fen() is made from, and much faster to get
+            pieces = (board.pawns, board.knights, board.bishops, board.rooks, board.queens, board.kings)
+            out.add((board.occupied_co[chess.WHITE], *pieces))
     return out
 
 
-def same_games(games: dict[str, set[str]]) -> list[set[str]]:
+def same_games[P: Hashable](games: dict[str, set[P]]) -> list[set[str]]:
     """Sets of two or more groups showing the same game, given each group's late_positions"""
     showing = defaultdict(list)
     for group, positions in games.items():
@@ -143,7 +148,7 @@ def assign(
     return out
 
 
-def local_videos() -> tuple[dict[str, dict[str, int]], dict[str, set[str]]]:
+def local_videos() -> tuple[dict[str, dict[str, int]], dict[str, set[Position]]]:
     """({source: {video: frames}}, {group: late_positions}) of the crops under data/"""
     root = get_config().DATA_ROOT
     frames, games = {}, {}

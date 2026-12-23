@@ -7,6 +7,7 @@ import warnings
 from typing import Any, cast
 
 from camera_chess.chessqueries.train.lit import LitChessQueriesModel, _warmup_cosine_factor
+from tests.checkpoints import CNN
 
 
 def test_warmup_then_cosine_to_floor():
@@ -44,7 +45,7 @@ def test_plain_cosine_recovered_with_defaults_off():
 
 
 def test_staged_unfreeze_flips_requires_grad_at_epoch():
-    m = LitChessQueriesModel(unfreeze_epoch=5, warmup_epochs=3)
+    m = LitChessQueriesModel(encoder_name=CNN, unfreeze_epoch=5, warmup_epochs=3)
     enc = list(m.model.encoder.parameters())
     assert m.model.freeze_encoder is True  # starts frozen for phase 1
     assert not any(p.requires_grad for p in enc)
@@ -56,13 +57,14 @@ def test_staged_unfreeze_flips_requires_grad_at_epoch():
 
 
 def test_no_staged_unfreeze_trains_the_encoder_from_the_start():
-    m = LitChessQueriesModel(unfreeze_epoch=0)
+    m = LitChessQueriesModel(encoder_name=CNN, unfreeze_epoch=0)
     assert m.model.freeze_encoder is False
     assert all(p.requires_grad for p in m.model.encoder.parameters())
 
 
 def test_configure_optimizers_stages_encoder_and_floors_lr():
     m = LitChessQueriesModel(
+        encoder_name=CNN,
         unfreeze_epoch=5,
         warmup_epochs=3,
         lr_floor=0.01,
