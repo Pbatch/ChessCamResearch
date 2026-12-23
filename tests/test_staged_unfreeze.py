@@ -44,7 +44,7 @@ def test_plain_cosine_recovered_with_defaults_off():
 
 
 def test_staged_unfreeze_flips_requires_grad_at_epoch():
-    m = LitChessQueriesModel(freeze_encoder=False, unfreeze_epoch=5, warmup_epochs=3)
+    m = LitChessQueriesModel(unfreeze_epoch=5, warmup_epochs=3)
     enc = list(m.model.encoder.parameters())
     assert m.model.freeze_encoder is True  # starts frozen for phase 1
     assert not any(p.requires_grad for p in enc)
@@ -55,20 +55,17 @@ def test_staged_unfreeze_flips_requires_grad_at_epoch():
     assert m.model.freeze_encoder is False
 
 
-def test_permanent_freeze_never_unfreezes():
-    m = LitChessQueriesModel(freeze_encoder=True, unfreeze_epoch=5)
-    m._maybe_unfreeze(99)
-    assert m.model.freeze_encoder is True
-    assert not any(p.requires_grad for p in m.model.encoder.parameters())
+def test_no_staged_unfreeze_trains_the_encoder_from_the_start():
+    m = LitChessQueriesModel(unfreeze_epoch=0)
+    assert m.model.freeze_encoder is False
+    assert all(p.requires_grad for p in m.model.encoder.parameters())
 
 
 def test_configure_optimizers_stages_encoder_and_floors_lr():
     m = LitChessQueriesModel(
-        freeze_encoder=False,
         unfreeze_epoch=5,
         warmup_epochs=3,
         lr_floor=0.01,
-        lr_schedule="cosine",
         lr=1.4e-4,
         encoder_lr=1.4e-5,
     )

@@ -24,7 +24,6 @@ from camera_chess.chessqueries.train.teacher_cache import (
     cache_is_complete,
     student_attention_grid_size,
 )
-from camera_chess.chessqueries.train.training_job import TrainingConfig
 from camera_chess.config import get_config
 
 
@@ -72,24 +71,6 @@ def test_warp_attention_matches_image_homography() -> None:
 def test_student_attention_grid_size() -> None:
     assert student_attention_grid_size("mobilenetv4_conv_medium.e250_r384_in12k_ft_in1k", 320) == 20
     assert student_attention_grid_size("vit_small_patch16_dinov3.lvd1689m", 448) == 28
-
-
-def test_training_config_validates_teacher_cache_requires_gpu_augment_for_attn() -> None:
-    TrainingConfig(
-        dataset="/datasets/d.tar",
-        run_name="ok",
-        teacher_cache="/teacher-cache/c",
-        attn_distill_weight=1.0,
-        gpu_augment=True,
-    )
-    with pytest.raises(ValueError, match="gpu_augment"):
-        TrainingConfig(
-            dataset="/datasets/d.tar",
-            run_name="bad",
-            teacher_cache="/teacher-cache/c",
-            attn_distill_weight=1.0,
-            gpu_augment=False,
-        )
 
 
 def test_cached_teacher_dataset_and_training_step(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -149,7 +130,6 @@ def test_cached_teacher_dataset_and_training_step(tmp_path: Path, monkeypatch: p
     x_224 = torch.nn.functional.interpolate(x_aug, size=(224, 224), mode="bilinear", align_corners=False)
     lit = LitChessQueriesModel(
         encoder_name="mobilenetv4_conv_small.e2400_r224_in1k",
-        freeze_encoder=True,
         decoder_layers=1,
         distill_weight=1.0,
         attn_distill_weight=1.0,

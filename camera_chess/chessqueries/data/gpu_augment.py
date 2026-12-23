@@ -47,6 +47,18 @@ def square_uint8(resolution: int) -> _SquareUint8:
     return _SquareUint8(resolution)
 
 
+class SquareUint8Pair:
+    """Worker-side transform for distillation from a larger teacher: the image resized once to each size, so the
+    student's copy is not shrunk a second time from the teacher's"""
+
+    def __init__(self, teacher_resolution: int, student_resolution: int) -> None:
+        self.teacher = _SquareUint8(teacher_resolution)
+        self.student = _SquareUint8(student_resolution)
+
+    def __call__(self, img: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+        return self.teacher(img), self.student(img)
+
+
 @functools.lru_cache(maxsize=16)
 def _centre_matrices(
     width: int, height: int, dtype: torch.dtype, device: torch.device
@@ -160,23 +172,32 @@ def warp(images: torch.Tensor, homographies: torch.Tensor) -> torch.Tensor:
     )
 
 
-def colour_jitter(images: torch.Tensor) -> torch.Tensor:
+JitterDraws = list[tuple[int, torch.Tensor]]
+
+
+def sample_jitter(batch: int, device) -> JitterDraws:
+    """The random part of `colour_jitter`: the step order and each step's (B, 1, 1, 1) factors, drawn in that
+    order, so a pair of batches at different sizes can share one jitter"""
+    return [
+        (step, 1 - JITTER + torch.rand(batch, 1, 1, 1, device=device) * 2 * JITTER)
+        for step in torch.randperm(3).tolist()
+    ]
+
+
+def colour_jitter(images: torch.Tensor, draws: JitterDraws | None = None) -> torch.Tensor:
     """torchvision's brightness/contrast/saturation jitter on (B, 3, H, W) images in [0, 1]"""
-    batch = images.shape[0]
+    if draws is None:
+        draws = sample_jitter(images.shape[0], images.device)
     gray_weights = _gray_weights(images.device)
-
-    def factor() -> torch.Tensor:
-        return 1 - JITTER + torch.rand(batch, 1, 1, 1, device=images.device) * 2 * JITTER
-
-    for step in torch.randperm(3).tolist():
+    for step, factor in draws:
         if step == 0:
-            images = images * factor()
+            images = images * factor
         elif step == 1:
             mean = (images * gray_weights).sum(1, keepdim=True).mean(dim=(2, 3), keepdim=True)
-            images = mean + (images - mean) * factor()
+            images = mean + (images - mean) * factor
         else:
             gray = (images * gray_weights).sum(1, keepdim=True)
-            images = gray + (images - gray) * factor()
+            images = gray + (images - gray) * factor
         images = images.clamp(0, 1)
     return images
 
@@ -200,6 +221,21 @@ def rescale_homographies(
     h[:, 2, 0] /= sx
     h[:, 2, 1] /= sy
     return h
+
+
+def resize_homographies(
+    homographies: torch.Tensor,
+    src_size: tuple[int, int],
+    dst_size: tuple[int, int],
+) -> torch.Tensor:
+    """Carry pixel-space homographies from an image resized to ``src_size`` (W, H) over to the same image resized
+    to ``dst_size``, where both resizes keep pixel centres aligned (``align_corners=False``, as torchvision's
+    ``Resize`` does): ``x_dst = (x_src + 0.5) * dst / src - 0.5``"""
+    src_w, src_h = src_size
+    dst_w, dst_h = dst_size
+    sx, sy = dst_w / src_w, dst_h / src_h
+    scale = homographies.new_tensor([[sx, 0, 0.5 * sx - 0.5], [0, sy, 0.5 * sy - 0.5], [0, 0, 1]])
+    return scale @ homographies @ torch.linalg.inv(scale)
 
 
 def warp_attention(
@@ -243,3 +279,24 @@ class GpuAugment(nn.Module):
     @torch.no_grad()
     def forward(self, images: torch.Tensor, train: bool) -> torch.Tensor:
         return self.forward_with_homography(images, train)[0]
+
+    @torch.no_grad()
+    def forward_pair(
+        self, teacher_images: torch.Tensor, student_images: torch.Tensor, train: bool
+    ) -> tuple[torch.Tensor, torch.Tensor]:
+        """Augment one batch loaded at two sizes as the same view: one homography, carried over to the student's
+        size, and one colour jitter"""
+        if self.mean.device != teacher_images.device:
+            self.to(teacher_images.device)
+        xt = teacher_images.float() * (1.0 / 255.0)
+        xs = student_images.float() * (1.0 / 255.0)
+        batch, _, height, width = xt.shape
+        if train and self.augment in _GEOMETRIC_PRESETS:
+            homographies = sample_homographies(batch, width, height, self.augment, xt.device)
+            xt = warp(xt, homographies)
+            xs = warp(xs, resize_homographies(homographies, (width, height), (xs.shape[-1], xs.shape[-2])))
+        if train and self.augment is not Augment.NONE:
+            draws = sample_jitter(batch, xt.device)
+            xt = colour_jitter(xt, draws)
+            xs = colour_jitter(xs, draws)
+        return (xt - self.mean) / self.std, (xs - self.mean) / self.std

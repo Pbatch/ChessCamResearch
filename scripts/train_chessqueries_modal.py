@@ -130,7 +130,6 @@ def main(
     workers: int | None = None,
     init_weights: str | None = None,
     eval_datasets: str | None = None,
-    gpu_augment: bool | None = None,
     decoder_layers: int | None = None,
     decoder_ff_mult: int | None = None,
     fpn_fuse: bool | None = None,

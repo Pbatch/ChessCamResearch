@@ -5,6 +5,7 @@ from __future__ import annotations
 import functools
 import math
 from collections.abc import Callable
+from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
 from typing import cast
@@ -16,10 +17,10 @@ from pytorch_lightning.utilities.parsing import AttributeDict
 from torch import nn
 from torch.utils.data import ConcatDataset, DataLoader, WeightedRandomSampler
 
-from camera_chess.chessqueries.core import NUM_PIECES, Piece, Split
+from camera_chess.chessqueries.core import NUM_PIECES, Split
 from camera_chess.chessqueries.data.base import BoardImageDataset, DatasetName, get_dataset
-from camera_chess.chessqueries.data.gpu_augment import GpuAugment, square_uint8, warp_attention
-from camera_chess.chessqueries.data.transforms import Augment, Normalization, build_transform
+from camera_chess.chessqueries.data.gpu_augment import GpuAugment, SquareUint8Pair, square_uint8, warp_attention
+from camera_chess.chessqueries.data.transforms import Augment
 from camera_chess.chessqueries.metrics import aggregate
 from camera_chess.chessqueries.models.chessqueries_model import DEFAULT_ENCODER, ChessQueriesModel, HeadType
 from camera_chess.chessqueries.train.teacher_cache import CachedTeacherDataset
@@ -27,17 +28,30 @@ from camera_chess.config import get_config
 
 
 class Schedule(str, Enum):
+    """No longer a setting (training always uses `_warmup_cosine_factor`). Kept because checkpoints saved while it
+    was one hold a pickled ``lr_schedule`` value, which only unpickles while this class is registered below"""
+
     NONE = "none"
-    COSINE = "cosine"  # warmup, then a cosine anneal to a floor (see _warmup_cosine_factor)
+    COSINE = "cosine"
 
 
 # save_hyperparameters() pickles these str-enums into checkpoints; torch>=2.6
 # loads with weights_only=True by default and rejects any non-allowlisted
 # global, so checkpoints fail to load without registering them.
-torch.serialization.add_safe_globals([Augment, DatasetName, HeadType, Normalization, Schedule])
+torch.serialization.add_safe_globals([Augment, DatasetName, HeadType, Schedule])
 
 NUM_CLASSES = NUM_PIECES
-EMPTY_CLASS = int(Piece.EMPTY)
+
+
+@dataclass
+class TeacherStudentBatch:
+    """A training batch augmented as one view at two sizes: ``teacher`` at the teacher's input size, ``student``
+    at the student's, each resized once from the loaded image. A dataclass rather than a tuple, so it is never
+    mistaken for a batch of cached teacher targets"""
+
+    student: torch.Tensor
+    labels: torch.Tensor
+    teacher: torch.Tensor
 
 
 def _spatial_attention_map(model: nn.Module, weights: torch.Tensor, size: int | None = None) -> torch.Tensor:
@@ -130,8 +144,8 @@ class JointDataModule(pl.LightningDataModule):
     distributions (e.g. CVChess) are deliberately excluded so they stay a clean
     zero-shot generalization target.
 
-    With ``gpu_augment``, loader workers only decode and resize, and augmentation
-    plus normalization run on the GPU per batch (`camera_chess.chessqueries.data.gpu_augment`)."""
+    Loader workers only decode and resize; augmentation and ImageNet normalization run on the
+    batch's device (`camera_chess.chessqueries.data.gpu_augment`)."""
 
     def __init__(
         self,
@@ -140,24 +154,27 @@ class JointDataModule(pl.LightningDataModule):
         batch_size: int,
         workers: int,
         augment: Augment | str = Augment.PHOTOMETRIC,
-        normalization: Normalization = Normalization.IMAGENET,
-        gpu_augment: bool = False,
         image_cache: Path | None = None,
         teacher_cache: Path | None = None,
         cache_attn: bool = False,
         expected_attn_size: int | None = None,
         dataset_balance_alpha: float = 1.0,
+        # With a larger live teacher: ``resolution`` is the teacher's input size, and training images are also
+        # loaded at this size for the student, so it never sees an image shrunk twice. Val loads at this size only
+        student_resolution: int | None = None,
     ) -> None:
         super().__init__()
+        if student_resolution == resolution:
+            student_resolution = None
+        if student_resolution is not None and teacher_cache is not None:
+            raise ValueError("student_resolution needs a live teacher (no teacher_cache)")
         self.sources = tuple(sources)
         self.resolution = resolution
+        self.student_resolution = student_resolution
         self.batch_size = batch_size
         self.workers = workers
         self.augment = Augment(augment)  # unknown presets fail here, not mid-setup
-        self.normalization = normalization
-        if gpu_augment and normalization is not Normalization.IMAGENET:
-            raise ValueError("GPU augmentation only implements ImageNet normalization")
-        self.gpu_augment = GpuAugment(self.augment) if gpu_augment else None
+        self.gpu_augment = GpuAugment(self.augment)
         self.image_cache = Path(image_cache) if image_cache is not None else None
         self.teacher_cache = Path(teacher_cache) if teacher_cache is not None else None
         self.cache_attn = cache_attn
@@ -192,19 +209,14 @@ class JointDataModule(pl.LightningDataModule):
                 raise ValueError(f"{name.value} lacks a TRAIN split; cannot join-train on it.")
             has_val = Split.VAL in ds.splits and getattr(ds, "expected_samples", {}).get(Split.VAL, 1) > 0
             # Test splits are strictly held out and never loaded during training.
-            if self.gpu_augment is not None:
-                tf = square_uint8(self.resolution)
-                train_parts.append(ds.torch_dataset(Split.TRAIN, transform=tf, uint8=True))
-                if has_val:
-                    val_parts.append(ds.torch_dataset(Split.VAL, transform=tf, uint8=True))
-                continue
-            train_tf = build_transform(
-                self.resolution, train=True, augment=self.augment, normalization=self.normalization
-            )
-            val_tf = build_transform(self.resolution, train=False, normalization=self.normalization)
-            train_parts.append(ds.torch_dataset(Split.TRAIN, transform=train_tf))
+            if self.student_resolution is None:
+                train_tf = val_tf = square_uint8(self.resolution)
+            else:
+                train_tf = SquareUint8Pair(self.resolution, self.student_resolution)
+                val_tf = square_uint8(self.student_resolution)
+            train_parts.append(ds.torch_dataset(Split.TRAIN, transform=train_tf, uint8=True))
             if has_val:
-                val_parts.append(ds.torch_dataset(Split.VAL, transform=val_tf))
+                val_parts.append(ds.torch_dataset(Split.VAL, transform=val_tf, uint8=True))
         self._train_part_lengths = [len(p) for p in train_parts]
         if self.teacher_cache is not None:
             self.train_ds: ConcatDataset | CachedTeacherDataset = CachedTeacherDataset(
@@ -222,9 +234,11 @@ class JointDataModule(pl.LightningDataModule):
         self.val_ds = ConcatDataset(val_parts)
 
     def on_after_batch_transfer(self, batch, dataloader_idx: int):
-        if self.gpu_augment is None:
-            return batch
         assert self.trainer is not None
+        if len(batch) == 2 and isinstance(batch[0], (list, tuple)):
+            (x_teacher, x_student), y = batch
+            x_teacher, x_student = self.gpu_augment.forward_pair(x_teacher, x_student, train=self.trainer.training)
+            return TeacherStudentBatch(student=x_student, labels=y, teacher=x_teacher)
         if len(batch) == 2:
             x, y = batch
             return self.gpu_augment(x, train=self.trainer.training), y
@@ -274,9 +288,8 @@ class JointDataModule(pl.LightningDataModule):
 
 
 class LitChessQueriesModel(_ValMetricsMixin, pl.LightningModule):
-    """Per-square 13-class cross-entropy, with optional down-weighting of the
-    dominant 'empty' class. Reports board/per-square accuracy on val/test using
-    our shared metrics.
+    """Per-square 13-class cross-entropy, optionally plus distillation from a frozen teacher. Reports
+    board/per-square accuracy on val/test using our shared metrics.
 
     Cold-start knobs mitigating the decoder's plateau/late-ignition failure mode:
     ``unfreeze_epoch`` keeps the encoder frozen for the first N epochs;
@@ -284,33 +297,23 @@ class LitChessQueriesModel(_ValMetricsMixin, pl.LightningModule):
     group at the unfreeze boundary; ``lr_floor`` stops the cosine anneal at a
     fraction of the peak LR instead of 0."""
 
-    class_weight: torch.Tensor
-
     def __init__(
         self,
         encoder_name: str = DEFAULT_ENCODER,
-        freeze_encoder: bool = True,
         decoder_layers: int = 4,
         decoder_ff_mult: int = 4,
         fpn_fuse: bool = False,
         lr: float = 1e-4,
         encoder_lr: float = 1e-5,
         weight_decay: float = 0.05,
-        empty_weight: float = 1.0,
-        lr_schedule: str = Schedule.NONE,  # Schedule.NONE or Schedule.COSINE
         warmup_epochs: int = 0,  # linear LR warmup length (epochs)
         unfreeze_epoch: int = 0,  # staged unfreeze: encoder frozen until this epoch (0 = never freeze)
         lr_floor: float = 0.0,  # cosine floor as a fraction of peak LR
-        aux_weight: float = 0.0,  # >0 enables piece-type + colour aux heads
-        label_smoothing: float = 0.0,
-        drop_path_rate: float = 0.0,  # encoder stochastic depth
         head_type: str = HeadType.QUERY,  # HeadType value; str accepted for ckpt hparams
         teacher: nn.Module | None = None,  # frozen model whose soft labels the student also learns
         distill_weight: float = 1.0,
         distill_temperature: float = 2.0,
         attn_distill_weight: float = 0.0,  # >0 matches student 2D cross-attention map to teacher's via KL
-        # Batches come at the teacher's larger size when it takes one; the student sees them shrunk to this
-        student_resolution: int | None = None,
     ) -> None:
         super().__init__()
         self.save_hyperparameters(ignore=["teacher"])
@@ -321,54 +324,43 @@ class LitChessQueriesModel(_ValMetricsMixin, pl.LightningModule):
             for p in teacher.parameters():
                 p.requires_grad = False
             self._teacher.append(teacher.eval())
-        # The encoder starts frozen for a permanent probe (``freeze_encoder``) or
-        # for the first phase of a staged unfreeze (``unfreeze_epoch > 0``).
-        starts_frozen = freeze_encoder or unfreeze_epoch > 0
+        # The encoder starts frozen for the first phase of a staged unfreeze (``unfreeze_epoch > 0``)
         self.model = ChessQueriesModel(
             encoder_name=encoder_name,
-            freeze_encoder=starts_frozen,
+            freeze_encoder=unfreeze_epoch > 0,
             decoder_layers=decoder_layers,
             decoder_ff_mult=decoder_ff_mult,
             fpn_fuse=fpn_fuse,
-            aux_heads=aux_weight > 0,
-            drop_path_rate=drop_path_rate,
             head_type=head_type,
         )
-        w = torch.ones(NUM_CLASSES)
-        w[EMPTY_CLASS] = empty_weight
-        self.register_buffer("class_weight", w)
         self._reset_val_buffers()
+
+    def on_load_checkpoint(self, checkpoint: dict) -> None:
+        # Checkpoints from before the class weights were removed still hold their (all-ones) buffer
+        checkpoint["state_dict"].pop("class_weight", None)
 
     @property
     def hparams(self) -> AttributeDict:
         # save_hyperparameters() stores an AttributeDict; narrow the base's MutableMapping for attribute access.
         return cast(AttributeDict, super().hparams)
 
-    def _resize_for_student(self, x: torch.Tensor) -> torch.Tensor:
-        size = self.hparams.get("student_resolution")
-        if size is not None and x.shape[-1] != size:
-            # Resizing commutes with the per-channel normalisation, so normalised batches resize as images would
-            return nn.functional.interpolate(x, size=(size, size), mode="bilinear", antialias=True, align_corners=False)
-        return x
-
     def forward(self, x):
-        return self.model(self._resize_for_student(x))
+        return self.model(x)
 
     def _loss(self, logits, labels):
-        return nn.functional.cross_entropy(
-            logits.reshape(-1, NUM_CLASSES),
-            labels.reshape(-1),
-            weight=self.class_weight,
-            label_smoothing=self.hparams.label_smoothing,
-        )
+        return nn.functional.cross_entropy(logits.reshape(-1, NUM_CLASSES), labels.reshape(-1))
 
     def training_step(self, batch, batch_idx):
+        if isinstance(batch, TeacherStudentBatch):
+            if not self._teacher:
+                raise ValueError("A teacher/student batch needs a live teacher")
+            return self._live_distill_step(batch.student, batch.labels, batch.teacher)
         if len(batch) > 2:
             x, y, teacher_logits = batch[0], batch[1], batch[2]
             attn_w = self.hparams.get("attn_distill_weight", 0.0)
             if attn_w > 0 and len(batch) == 4:
                 teacher_attn = batch[3]
-                logits, s_weights = self.model.forward_with_attention(self._resize_for_student(x))
+                logits, s_weights = self.model.forward_with_attention(x)
                 hard = self._loss(logits, y)
                 distill = self._logit_kl(logits, teacher_logits)
                 s_map = _spatial_attention_map(self.model, s_weights)
@@ -392,35 +384,28 @@ class LitChessQueriesModel(_ValMetricsMixin, pl.LightningModule):
             self.log("train_loss", loss, prog_bar=True)
             return loss
         x, y = batch
-        if self.hparams.aux_weight > 0:
-            out = self.model.forward_aux(x)
-            loss = self._loss(out["main"], y)
-            type_t = self.model.label_to_type[y]
-            color_t = self.model.label_to_color[y]
-            aux = nn.functional.cross_entropy(
-                out["type"].reshape(-1, out["type"].shape[-1]), type_t.reshape(-1)
-            ) + nn.functional.cross_entropy(out["color"].reshape(-1, out["color"].shape[-1]), color_t.reshape(-1))
-            loss = loss + self.hparams.aux_weight * aux
-            self.log("train_aux", aux, prog_bar=False)
-        elif self._teacher:
-            attn_w = self.hparams.get("attn_distill_weight", 0.0)
-            if attn_w > 0:
-                logits, s_weights = self.model.forward_with_attention(self._resize_for_student(x))
-                hard = self._loss(logits, y)
-                distill, attn_distill = self._distill_with_attention(logits, s_weights, x)
-                loss = hard + self.hparams.distill_weight * distill + attn_w * attn_distill
-                self.log("train_hard", hard)
-                self.log("train_distill", distill)
-                self.log("train_attn_distill", attn_distill)
-            else:
-                logits = self(x)
-                hard = self._loss(logits, y)
-                distill = self._distill_loss(logits, x)
-                loss = hard + self.hparams.distill_weight * distill
-                self.log("train_hard", hard)
-                self.log("train_distill", distill)
+        if self._teacher:
+            # A teacher at the student's size: both see the same batch
+            return self._live_distill_step(x, y, x)
+        loss = self._loss(self(x), y)
+        self.log("train_loss", loss, prog_bar=True)
+        return loss
+
+    def _live_distill_step(self, x_student: torch.Tensor, y: torch.Tensor, x_teacher: torch.Tensor) -> torch.Tensor:
+        attn_w = self.hparams.get("attn_distill_weight", 0.0)
+        if attn_w > 0:
+            logits, s_weights = self.model.forward_with_attention(x_student)
+            hard = self._loss(logits, y)
+            distill, attn_distill = self._distill_with_attention(logits, s_weights, x_teacher)
+            loss = hard + self.hparams.distill_weight * distill + attn_w * attn_distill
+            self.log("train_attn_distill", attn_distill)
         else:
-            loss = self._loss(self(x), y)
+            logits = self.model(x_student)
+            hard = self._loss(logits, y)
+            distill = self._distill_loss(logits, x_teacher)
+            loss = hard + self.hparams.distill_weight * distill
+        self.log("train_hard", hard)
+        self.log("train_distill", distill)
         self.log("train_loss", loss, prog_bar=True)
         return loss
 
@@ -466,9 +451,8 @@ class LitChessQueriesModel(_ValMetricsMixin, pl.LightningModule):
     def _maybe_unfreeze(self, epoch: int) -> None:
         """Staged unfreeze: once ``epoch`` reaches ``unfreeze_epoch``, enable
         encoder grads so phase 2 fine-tunes the whole network. Idempotent, so it
-        is safe to call every epoch and after a mid-run resume. Permanent
-        ``freeze_encoder`` probes never unfreeze."""
-        if self.hparams.freeze_encoder or self.hparams.unfreeze_epoch <= 0:
+        is safe to call every epoch and after a mid-run resume."""
+        if self.hparams.unfreeze_epoch <= 0:
             return
         if epoch >= self.hparams.unfreeze_epoch and self.model.freeze_encoder:
             for p in self.model.encoder.parameters():
@@ -484,30 +468,22 @@ class LitChessQueriesModel(_ValMetricsMixin, pl.LightningModule):
         wd = self.hparams.weight_decay
         # Do not pass fused=True: PyTorch Lightning's AMP plugin rejects fused optimizers
         # whenever gradient_clip_val is set (even for bf16-mixed without a GradScaler).
-        if self.hparams.freeze_encoder:
-            params = [p for p in self.model.parameters() if p.requires_grad]
-            opt = torch.optim.AdamW(params, lr=self.hparams.lr, weight_decay=wd)
-            group_starts = [0]
-        else:
-            # Differential LR: low for the pretrained encoder, higher for new
-            # modules. Both groups are always present — even when the encoder
-            # starts frozen for a staged unfreeze — so no param-group surgery is
-            # needed later: the encoder group simply sits at LR 0 (multiplier 0)
-            # until ``unfreeze_epoch``, then warms up and joins the cosine anneal.
-            enc, new = [], []
-            for n, p in self.model.named_parameters():
-                (enc if n.startswith("encoder.") else new).append(p)
-            opt = torch.optim.AdamW(
-                [
-                    {"params": enc, "lr": self.hparams.encoder_lr},
-                    {"params": new, "lr": self.hparams.lr},
-                ],
-                weight_decay=wd,
-            )
-            group_starts = [self.hparams.unfreeze_epoch, 0]  # (encoder, new)
-        schedule = Schedule(self.hparams.lr_schedule)
-        if schedule is not Schedule.COSINE:
-            return opt
+        # Differential LR: low for the pretrained encoder, higher for new
+        # modules. Both groups are always present — even when the encoder
+        # starts frozen for a staged unfreeze — so no param-group surgery is
+        # needed later: the encoder group simply sits at LR 0 (multiplier 0)
+        # until ``unfreeze_epoch``, then warms up and joins the cosine anneal.
+        enc, new = [], []
+        for n, p in self.model.named_parameters():
+            (enc if n.startswith("encoder.") else new).append(p)
+        opt = torch.optim.AdamW(
+            [
+                {"params": enc, "lr": self.hparams.encoder_lr},
+                {"params": new, "lr": self.hparams.lr},
+            ],
+            weight_decay=wd,
+        )
+        group_starts = [self.hparams.unfreeze_epoch, 0]  # (encoder, new)
         # Epoch settings become step counts, so warmups ramp per batch instead of jumping per epoch
         max_epochs = self.trainer.max_epochs
         assert max_epochs is not None
