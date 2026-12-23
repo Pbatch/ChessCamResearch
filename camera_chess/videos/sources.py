@@ -29,6 +29,9 @@ class VideoSource:
     youtube_url: str | None = None
     # True when the test split is the videos of data/<name>/benchmark.txt, not held out by a hash of their ids.
     benchmark: bool = False
+    # Seconds the board changes after the overlay shows a move, the median over the source's games. Only for crops from
+    # before make_training_data recorded since_move and until_move, which it times by when the board is seen to change
+    offset: float = 0.0
 
     @property
     def prefix(self) -> str:
@@ -70,6 +73,7 @@ VIDEO_SOURCES: dict[str, VideoSource] = {
             short_label="YunkerChess",
             hf_slug="yunker-chess",
             hf_repo="PBatch23888/chesscam-yunker",
+            offset=-0.3,
             benchmark=True,
         ),
         VideoSource(
@@ -78,6 +82,7 @@ VIDEO_SOURCES: dict[str, VideoSource] = {
             short_label="ChessFlow",
             hf_slug="chessflow",
             hf_repo="PBatch23888/chesscam-chessflow",
+            offset=-0.1,
             youtube_url="https://www.youtube.com/@ChessHistoricalGames",
         ),
         VideoSource(
@@ -94,6 +99,7 @@ VIDEO_SOURCES: dict[str, VideoSource] = {
             short_label="Charlotte",
             hf_slug="charlotte-chess",
             hf_repo="PBatch23888/chesscam-charlotte-chess",
+            offset=-0.2,
             youtube_url="https://www.youtube.com/@charlottechesscenter",
         ),
         VideoSource(
@@ -102,6 +108,7 @@ VIDEO_SOURCES: dict[str, VideoSource] = {
             short_label="ChessBase India",
             hf_slug="chessbase-india",
             hf_repo="PBatch23888/chesscam-chessbase-india",
+            offset=-0.4,
             youtube_url="https://www.youtube.com/@ChessBaseIndiachannel",
         ),
         VideoSource(
@@ -110,6 +117,7 @@ VIDEO_SOURCES: dict[str, VideoSource] = {
             short_label="MaDD",
             hf_slug="madd-chess-club",
             hf_repo="PBatch23888/chesscam-madd-chess-club",
+            offset=0.05,
             youtube_url="https://www.youtube.com/@MelthamandDenbyDaleChessClub",
         ),
     )

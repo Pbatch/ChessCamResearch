@@ -93,7 +93,7 @@ don't match (a download of another encoding, or frames out of step) is reported.
 | Split | Frames | Positions | Games | Videos |
 | :--- | ---: | ---: | ---: | ---: |
 | train | 13,075 | 5,355 | 94 | 94 |
-| validation | 2,203 | 914 | 16 | 16 |
+| validation | 2,206 | 913 | 16 | 16 |
 | test | 2,138 | 921 | 16 | 16 |
 
 Splits are by whole video: no video is in two. Test and validation are each about 10% of the frames, as whole videos

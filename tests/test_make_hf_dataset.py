@@ -61,12 +61,14 @@ def test_records_go_to_their_videos_frozen_split(video_splits):
 def test_a_frame_knows_its_ply_and_how_far_it_is_from_the_moves(monkeypatch):
     game = {"moves": ["e2e4", "e7e5", "g1f3"], "times": [10.0, 20.0, 30.0], "pawns_left": {}}
     monkeypatch.setattr(make_hf_dataset, "load_game", lambda group: game)
+    # Yunker's board changes 0.3 s before its overlay shows the move
+    monkeypatch.setattr(make_hf_dataset, "SOURCE", make_hf_dataset.SOURCES["yunker"])
     make_hf_dataset.game_positions.cache_clear()
     fen = "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR"
     ply, since, until = make_hf_dataset.move_context("yunker/m", 25.0, fen)
     assert ply == 2
-    assert since == pytest.approx(5.0)
-    assert until == pytest.approx(5.0)
+    assert since == pytest.approx(5.3)
+    assert until == pytest.approx(4.7)
     with pytest.raises(ValueError, match="no position"):
         make_hf_dataset.move_context("yunker/m", 25.0, "8/8/8/8/8/8/8/8")
     make_hf_dataset.game_positions.cache_clear()
