@@ -1,5 +1,9 @@
 """Builds a leak-free YOLO dataset from data/video_config.yaml (excluding benchmark videos) and trains a palette-free
-YOLO26n 2D overlay detector.
+YOLO26n detector of two classes: 0, the 2D overlay (`overlay_roi`), and 1, the 3D board (`roi`).
+
+It trains only on videos where both boxes are known: those with a hand-drawn `roi` and not marked unusable, each of
+which has an `overlay_roi` or truly has no overlay. Videos without a `roi` are left out, as YOLO treats an unboxed
+board as background, and about half of those marked unusable still show a real board. camera_chess.videos.find_boards runs it.
 
 Uses heavy color augmentation (full hue rotation hsv_h=0.5, saturation/value jitter, BGR channel swap) plus mosaic,
 scale, and translation so the detector generalizes across unseen board palettes and layouts.
@@ -7,7 +11,7 @@ scale, and translation so the detector generalizes across unseen board palettes 
 Usage:
   uv run python -m scripts.overlay_benchmark.train_yolo --prepare-only
   uv run python -m scripts.overlay_benchmark.train_yolo --epochs 25
-  uv run python -m scripts.overlay_benchmark.train_yolo --holdout-source chessflow --out-weights models/overlay_yolo26n_no_chessflow.pt
+  uv run python -m scripts.overlay_benchmark.train_yolo --holdout-source chessflow --out-weights models/overlay_board_yolo26n_no_chessflow.pt
 """
 
 import argparse
@@ -19,14 +23,15 @@ from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 from camera_chess.config import get_config
-from camera_chess.videos.config import video_path
-from camera_chess.videos.find_overlay import DEFAULT_JOBS
+from camera_chess.videos.config import load_all, video_path
+from camera_chess.videos.find_boards import DEFAULT_JOBS
 from scripts.overlay_benchmark.run import HERE as BENCH_DIR
 from scripts.overlay_benchmark.run import discover_videos, lower_priority, select_sample
 
-DATASET_DIR = get_config().DATA_ROOT / "overlay_yolo_dataset"
+DATASET_DIR = get_config().DATA_ROOT / "overlay_board_yolo_dataset"
 BASE_WEIGHTS = get_config().MODELS_ROOT / "yolo26n.pt"
-OUT_WEIGHTS = get_config().MODELS_ROOT / "overlay_yolo26n.pt"
+OUT_WEIGHTS = get_config().MODELS_ROOT / "overlay_board_yolo26n.pt"
+OVERLAY, BOARD = 0, 1
 
 
 def benchmark_datasets() -> set[str]:
@@ -59,8 +64,21 @@ def _probe_video(path: Path) -> tuple[int, int, float]:
     return int(out[0]), int(out[1]), float(out[2])
 
 
-def _extract_video(args: tuple[str, list[int] | None, str, Path, int]) -> tuple[str, int]:
-    ds, gt, split, out_dir, n_frames = args
+def _yolo_line(cls: int, box: list[int], w: int, h: int) -> str | None:
+    """A YOLO label line for an [x, y, width, height] box clipped to the frame, None if nothing is left of it"""
+    x, y, bw, bh = box
+    x0, y0 = max(0.0, float(x)), max(0.0, float(y))
+    x1, y1 = min(float(w), float(x + bw)), min(float(h), float(y + bh))
+    if x1 <= x0 or y1 <= y0:
+        return None
+    cx = ((x0 + x1) / 2.0) / w
+    cy = ((y0 + y1) / 2.0) / h
+    return f"{cls} {cx:.6f} {cy:.6f} {(x1 - x0) / w:.6f} {(y1 - y0) / h:.6f}\n"
+
+
+def _extract_video(args: tuple[str, list[tuple[int, list[int]]], str, Path, int]) -> tuple[str, int]:
+    """Frames of a video and their labels, from (class, box) pairs, none for a frame with nothing to find"""
+    ds, boxes, split, out_dir, n_frames = args
     vpath = video_path(ds)
     try:
         w, h, duration = _probe_video(vpath)
@@ -75,18 +93,10 @@ def _extract_video(args: tuple[str, list[int] | None, str, Path, int]) -> tuple[
     img_dir = out_dir / "images" / split
     lbl_dir = out_dir / "labels" / split
 
-    label_line = ""
-    if gt is not None:
-        x, y, bw, bh = gt
-        x0, y0 = max(0.0, float(x)), max(0.0, float(y))
-        x1, y1 = min(float(w), float(x + bw)), min(float(h), float(y + bh))
-        if x1 <= x0 or y1 <= y0:
-            return ds, 0
-        cx = ((x0 + x1) / 2.0) / w
-        cy = ((y0 + y1) / 2.0) / h
-        nw = (x1 - x0) / w
-        nh = (y1 - y0) / h
-        label_line = f"0 {cx:.6f} {cy:.6f} {nw:.6f} {nh:.6f}\n"
+    lines = [line for cls, box in boxes if (line := _yolo_line(cls, box, w, h))]
+    if len(lines) < len(boxes):
+        return ds, 0
+    label_line = "".join(lines)
 
     written = 0
     for idx, frac in enumerate(fracs):
@@ -117,32 +127,38 @@ def _extract_video(args: tuple[str, list[int] | None, str, Path, int]) -> tuple[
     return ds, written
 
 
+def labelled_videos() -> list[tuple[str, list[tuple[int, list[int]]]]]:
+    """[(dataset, [(class, box)])] of the videos with a hand-drawn `roi`, not marked unusable: their overlay if they
+    have one, and the 3D board"""
+    config = load_all()
+    out = []
+    for buckets in discover_videos().values():
+        for ds, overlay in buckets["pos"] + buckets["neg"]:
+            d = config.get(ds) or {}
+            if d.get("roi") and not d.get("roi_auto") and not d.get("unusable"):
+                out.append((ds, [*([(OVERLAY, overlay)] if overlay else []), (BOARD, list(d["roi"]))]))
+    return sorted(out)
+
+
 def prepare_dataset(
     out_dir: Path,
     holdout_sources: list[str] | None,
-    pos_frames: int,
-    neg_frames: int,
+    frames: int,
     val_share: float,
     jobs: int,
 ) -> Path:
     excluded = benchmark_datasets()
     holdout = set(holdout_sources or [])
-    grouped = discover_videos()
 
-    tasks: list[tuple[str, list[int] | None, str, Path, int]] = []
-    counts = {"train_pos": 0, "train_neg": 0, "val_pos": 0, "val_neg": 0}
-    for src, buckets in sorted(grouped.items()):
-        if src in holdout:
+    tasks: list[tuple[str, list[tuple[int, list[int]]], str, Path, int]] = []
+    counts = {"train": 0, "val": 0}
+    for ds, boxes in labelled_videos():
+        if ds in excluded or ds.split("/")[0] in holdout:
             continue
-        for kind, items in (("pos", buckets["pos"]), ("neg", buckets["neg"])):
-            n_f = pos_frames if kind == "pos" else neg_frames
-            for ds, gt in items:
-                if ds in excluded:
-                    continue
-                h = int(hashlib.sha256(ds.encode()).hexdigest()[:8], 16) / 0xFFFFFFFF
-                split = "val" if h < val_share else "train"
-                counts[f"{split}_{kind}"] += 1
-                tasks.append((ds, gt, split, out_dir, n_f))
+        h = int(hashlib.sha256(ds.encode()).hexdigest()[:8], 16) / 0xFFFFFFFF
+        split = "val" if h < val_share else "train"
+        counts[split] += 1
+        tasks.append((ds, boxes, split, out_dir, frames))
 
     if out_dir.exists():
         shutil.rmtree(out_dir)
@@ -161,7 +177,7 @@ def prepare_dataset(
 
     yaml_path = out_dir / "dataset.yaml"
     yaml_path.write_text(
-        f"path: {out_dir.resolve()}\ntrain: images/train\nval: images/val\nnames:\n  0: overlay_board\n"
+        f"path: {out_dir.resolve()}\ntrain: images/train\nval: images/val\nnames:\n  0: overlay\n  1: board\n"
     )
     return yaml_path
 
@@ -187,7 +203,7 @@ def train(
         workers=workers,
         device=0,
         project=str(project),
-        name="yolo26n_overlay",
+        name="yolo26n_overlay_board",
         exist_ok=True,
         # Palette-free & position-invariant augmentations
         hsv_h=0.5,
@@ -216,8 +232,7 @@ def main() -> None:
     parser.add_argument("--base-weights", type=Path, default=BASE_WEIGHTS)
     parser.add_argument("--out-weights", type=Path, default=OUT_WEIGHTS)
     parser.add_argument("--holdout-source", action="append", help="exclude entire source(s) for OOD testing")
-    parser.add_argument("--pos-frames", type=int, default=3)
-    parser.add_argument("--neg-frames", type=int, default=2)
+    parser.add_argument("--frames", type=int, default=4, help="frames taken from each video")
     parser.add_argument("--val-share", type=float, default=0.1)
     parser.add_argument("--jobs", "-j", type=int, default=DEFAULT_JOBS)
     parser.add_argument("--epochs", type=int, default=25)
@@ -227,12 +242,9 @@ def main() -> None:
     parser.add_argument("--prepare-only", action="store_true")
     parser.add_argument("--train-only", action="store_true")
     args = parser.parse_args()
-
     yaml_path = args.dataset_dir / "dataset.yaml"
     if not args.train_only:
-        yaml_path = prepare_dataset(
-            args.dataset_dir, args.holdout_source, args.pos_frames, args.neg_frames, args.val_share, args.jobs
-        )
+        yaml_path = prepare_dataset(args.dataset_dir, args.holdout_source, args.frames, args.val_share, args.jobs)
     if not args.prepare_only:
         train(yaml_path, args.base_weights, args.out_weights, args.epochs, args.imgsz, args.batch, args.workers)
 

@@ -1,4 +1,4 @@
-"""Unit tests for find_overlay geometry, synthetic make_fens, and W&B training_logging."""
+"""Unit tests for find_boards geometry, synthetic make_fens, and W&B training_logging."""
 
 from __future__ import annotations
 
@@ -13,10 +13,10 @@ import pytest
 
 from camera_chess.chessqueries.train import training_logging
 from camera_chess.synthetic import make_fens
-from camera_chess.videos.find_overlay import _letterbox_batch, iou
+from camera_chess.videos.find_boards import _letterbox_batch, iou
 
 
-def test_find_overlay_iou_and_letterbox_batch() -> None:
+def test_find_boards_iou_and_letterbox_batch() -> None:
     assert iou([0, 0, 10, 10], [0, 0, 10, 10]) == pytest.approx(1.0)
     assert iou([0, 0, 10, 10], [20, 20, 10, 10]) == pytest.approx(0.0)
     assert iou([0, 0, 10, 10], [5, 0, 10, 10]) == pytest.approx(50.0 / 150.0)

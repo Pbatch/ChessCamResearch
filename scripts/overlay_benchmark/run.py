@@ -34,7 +34,7 @@ import numpy as np
 
 from camera_chess.config import get_config
 from camera_chess.videos.config import load_all, video_path
-from camera_chess.videos.find_overlay import CONF, DEFAULT_JOBS, DEFAULT_WEIGHTS, OverlayDetector, iou, keyframes
+from camera_chess.videos.find_boards import DEFAULT_JOBS, BoardDetector, iou, keyframes
 
 HERE = Path(__file__).resolve().parent
 CACHE_DIR = get_config().DATA_ROOT / "overlay_benchmark_cache"
@@ -51,11 +51,11 @@ def max_edge_err(a: list[int], b: list[int]) -> int:
     return max(abs(ax0 - bx0), abs(ay0 - by0), abs((ax0 + aw) - (bx0 + bw)), abs((ay0 + ah) - (by0 + bh)))
 
 
-def _make_yolo26n(weights: Path = DEFAULT_WEIGHTS, conf: float = CONF) -> DetectorFn:
-    detector = OverlayDetector(weights=weights, conf=conf)
+def _make_yolo26n() -> DetectorFn:
+    detector = BoardDetector()
     # Warm up CUDA kernels so first video timing isn't skewed
     detector.detect_frames(np.zeros((1, 360, 640, 3), dtype=np.uint8))
-    return detector.detect_frames
+    return lambda frames: detector.detect_frames(frames)["overlay_roi"]
 
 
 CPU_DETECTORS: dict[str, DetectorFn] = {}

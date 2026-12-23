@@ -117,3 +117,9 @@ VIDEO_SOURCES: dict[str, VideoSource] = {
         ),
     )
 }
+
+# Channels being harvested and labelled that have no crops yet, so are not in VIDEO_SOURCES (which feeds training).
+# Move one into VIDEO_SOURCES once make_training_data and make_hf_dataset have written its crops and splits.
+PENDING_CHANNELS: dict[str, str] = {
+    "coffeechess": "https://www.youtube.com/@CoffeeChess",
+}

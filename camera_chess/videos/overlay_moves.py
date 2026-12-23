@@ -1,14 +1,16 @@
 """Reads a game's moves from the 2D board some videos draw over the camera view, for use as ground truth.
 
 Each video needs `overlay_roi` ([x, y, width, height] of the 2D board, white or black at the bottom) in
-video_config.yaml, which camera_chess.videos.find_overlay or roi_labeller writes. Each frame's board is read by
+video_config.yaml, which camera_chess.videos.find_boards or roi_labeller writes. Each frame's board is read by
 ChessQ Lite V6 Nano on TensorRT (`NanoClassifier`), with automatic fallback to ChessQ Lite V6 (`LiteClassifier`).
 The game is followed by accepting the legal move (or pair of moves) that best explains the overlay, by the summed
 log-probability of every square, for several frames in a row. Scoring with probabilities, not hard labels, stops one
 confidently misread piece from picking the wrong move.
 
 Only frames that a reachable position explains are used: the current one, one or two legal moves on, or the start
-position. Anything else, such as the camera view or the wall once the overlay is taken away, is ignored.
+position. Anything else, such as the camera view or the wall once the overlay is taken away, is ignored. So are frames
+where the overlay's 8x8 grid doesn't fill its box, such as a full-screen board on an end screen, part of which can pass
+for a position late in a game (see is_overlay).
 
 Usage: python -m camera_chess.videos.overlay_moves -d yunker/Br8Y3kCJRCs [-d ...] [--classifier nano|lite]
 By default uses ChessQ Lite V6 Nano (`nano`, 384px on TensorRT), and automatically falls back to ChessQ Lite V6
@@ -67,6 +69,9 @@ MAX_MISMATCHES = 3
 MOVE_COST = 2.0
 # Start-position squares that may disagree, as arrows and highlights can hide a few
 START_MISMATCHES = 2
+# Lowest grid_score of a frame showing the overlay. Real ones score 0.69 or more (median 0.97), and end screens and the
+# camera view 0.02 or less.
+MIN_GRID_SCORE = 0.5
 # Seconds a game's part of a video starts before its start position is seen, as the overlay can be hidden while the
 # board is set up and only come back as the first move is played
 LEAD_IN = 3.0
@@ -76,8 +81,27 @@ LEAD_IN = 3.0
 READ_AHEAD = 32
 
 
+def grid_score(board):
+    """How much of the colour variance between an (N, N, 3) crop's 64 squares the light and dark pattern explains, 0 to
+    1, from the squares' corners, which pieces leave clear. Works for any two board colours."""
+    size = len(board) // 8
+    near, far = slice(size // 10, size // 4), slice(size - size // 4, size - size // 10)
+    squares = board[: 8 * size, : 8 * size].reshape(8, size, 8, size, 3).transpose(0, 2, 1, 3, 4)
+    corners = [squares[:, :, rows, cols].reshape(64, -1, 3) for rows in (near, far) for cols in (near, far)]
+    colors = np.median(np.concatenate(corners, axis=1), axis=1)
+    dark = np.add.outer(np.arange(8), np.arange(8)).ravel() % 2 == 1
+    total = ((colors - colors.mean(axis=0)) ** 2).sum()
+    within = sum(((c - c.mean(axis=0)) ** 2).sum() for c in (colors[dark], colors[~dark]))
+    return float(1 - within / total) if total > 0 else 0.0
+
+
+def is_overlay(board):
+    """Whether a crop of the overlay's box holds the whole overlay, not the camera view or part of a bigger board"""
+    return grid_score(board) >= MIN_GRID_SCORE
+
+
 def read_frames(path, roi, size=SIZE):
-    """Yields (time, size x size x 3 crop of the overlay) at FPS, read on a thread, so ffmpeg keeps decoding while the
+    """Yields (time, size x size x 3 crop) at FPS of the frames showing the overlay, read on a thread, so ffmpeg keeps decoding while the
     classifier runs instead of waiting on a full pipe (a frame is far bigger than the pipe's buffer)."""
     frames = queue.Queue(maxsize=READ_AHEAD)
     errors = []
@@ -85,7 +109,8 @@ def read_frames(path, roi, size=SIZE):
     def read():
         try:
             for t, frame in ffmpeg.read_frames(path, roi, size, FPS):
-                frames.put((t, frame))
+                if is_overlay(frame):
+                    frames.put((t, frame))
         except Exception as error:  # noqa: BLE001 - re-raised below, on the caller's thread
             errors.append(error)
         finally:

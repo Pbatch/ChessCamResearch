@@ -23,9 +23,9 @@ from loguru import logger
 
 from camera_chess.config import get_config
 from camera_chess.videos.config import load_all
-from camera_chess.videos.sources import VIDEO_SOURCES
+from camera_chess.videos.sources import PENDING_CHANNELS, VIDEO_SOURCES
 
-CHANNELS = {s.name: s.youtube_url for s in VIDEO_SOURCES.values() if s.youtube_url}
+CHANNELS = {**{s.name: s.youtube_url for s in VIDEO_SOURCES.values() if s.youtube_url}, **PENDING_CHANNELS}
 CHANNEL = CHANNELS["chessflow"]
 DATASET = "chessflow"
 FAST = re.compile(r"blitz|rapid|armageddon|bullet", re.IGNORECASE)
@@ -107,10 +107,10 @@ def list_entries(url, cookies_from_browser=None):
 
 
 def download(video_id, dataset=DATASET, cookies_from_browser=None):
-    """Video only, H.264 at up to 720p like the Yunker videos, retried as YouTube sometimes answers 403"""
+    """Video only at up to 1080p, H.264 when offered, retried as YouTube sometimes answers 403"""
     out = get_config().DATA_ROOT / dataset / video_id
     for _ in range(3):
-        cmd = ["yt-dlp", "-q", "--no-warnings", "-f", "bv*[height<=720][vcodec^=avc1]/bv*[height<=720]"]
+        cmd = ["yt-dlp", "-q", "--no-warnings", "-f", "bv*[height<=1080][vcodec^=avc1]/bv*[height<=1080]"]
         if cookies_from_browser:
             cmd += ["--cookies-from-browser", cookies_from_browser]
         cmd += ["--remux-video", "mp4", "-o", str(out / "video.%(ext)s"), "--", video_id]
@@ -131,6 +131,7 @@ def main(
     source=DATASET,
     cookies_from_browser=None,
     videos=False,
+    jobs=4,
 ):
     channel = CHANNELS[source]
     sources = load_sources(source)
@@ -170,7 +171,7 @@ def main(
         logger.info(f"{len(picks)} to download (dry run)")
         return
 
-    with ThreadPoolExecutor(4) as ex:
+    with ThreadPoolExecutor(jobs) as ex:
         ok = list(ex.map(lambda vid: download(vid, source, cookies_from_browser), [e["id"] for _, e in picks]))
     for (playlist, e), done in zip(picks, ok):
         if done:
@@ -195,6 +196,7 @@ if __name__ == "__main__":
     parser.add_argument(
         "--videos", action="store_true", help="take from the channel's /videos tab instead of playlists"
     )
+    parser.add_argument("--jobs", type=int, default=4, help="videos downloaded at once, fewer to go easy on YouTube")
     parser.add_argument("--dry-run", action="store_true", help="list the bans and picks, download nothing")
     args = parser.parse_args()
     main(
@@ -206,4 +208,5 @@ if __name__ == "__main__":
         args.source,
         args.cookies_from_browser,
         args.videos,
+        args.jobs,
     )
