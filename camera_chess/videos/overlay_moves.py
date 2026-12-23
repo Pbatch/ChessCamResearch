@@ -273,6 +273,10 @@ def frame_at(path, t):
     return int(np.argmin(np.abs(np.array(pts) - t))) if pts else 0
 
 
+# Seconds past a keyframe to seek to so that ffmpeg starts a copy at that keyframe (see cut_video)
+SEEK_MARGIN = 0.2
+
+
 def cut_video(path, out_path, start, end, earliest=0.0, latest=None):
     """Copies the video from a keyframe up to `end` seconds (None: the end of the video) and returns the second it
     starts at, as copying the stream can only start at a keyframe: the last at or before `start` that is no earlier than
@@ -284,9 +288,10 @@ def cut_video(path, out_path, start, end, earliest=0.0, latest=None):
     duration = lambda s: [] if end is None else ["-t", f"{end - s:.3f}"]
     if before or after:
         s = before[-1] if before else after[0]
-        # Input seeking with a copied stream starts at the last keyframe at or before -ss; the margin keeps rounding
-        # from landing on the one before
-        cmd = ["ffmpeg", "-v", "error", "-y", "-ss", f"{s + 0.01:.3f}", "-i", path, *duration(s), "-an"]
+        # Input seeking with a copied stream starts at the last keyframe at or before -ss, but on a video with B-frames
+        # (in an MKV, or YouTube's fragmented MP4s) ffmpeg first moves -ss back by 3/23 s, which without the margin
+        # lands on the keyframe before
+        cmd = ["ffmpeg", "-v", "error", "-y", "-ss", f"{s + SEEK_MARGIN:.3f}", "-i", path, *duration(s), "-an"]
         subprocess.run([*cmd, "-c:v", "copy", "-avoid_negative_ts", "make_zero", out_path], check=True)
         return s
     cmd = ["ffmpeg", "-v", "error", "-y", "-ss", str(start), "-i", path, *duration(start), "-an", "-c:v", "libx264"]
