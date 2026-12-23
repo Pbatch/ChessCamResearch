@@ -5,6 +5,15 @@ on:
     branches: [main]
   pull_request:
 
+# A new push to a pull request cancels its older run
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # One thread per pytest worker, so that the workers' torch threads don't compete for the cores
+  OMP_NUM_THREADS: 1
+
 jobs:
   checks:
     runs-on: ubuntu-latest
@@ -12,7 +21,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
         with:
-          enable-cache: true
+          # Restoring the multi-GB cache takes longer than downloading the packages again
+          enable-cache: false
       # --locked fails if uv.lock is out of date with pyproject.toml
       # The onnx group is for the ONNX export tests, which skip without it
       - run: uv sync --locked --group onnx
@@ -21,7 +31,7 @@ jobs:
       - run: uv run ruff format --check .
       - run: uv run ty check
       # Tests that need a dataset under data/ skip, and none need a GPU
-      - run: uv run pytest
+      - run: uv run pytest -n auto
 
   # The LiteRT exporter is its own uv project, with its own Python and converter stack
   export:
@@ -30,6 +40,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
         with:
-          enable-cache: true
+          # Restoring the multi-GB cache takes longer than downloading the packages again
+          enable-cache: false
       - run: uv sync --project export --locked
-      - run: uv run --project export pytest export/tests
+      - run: uv run --project export pytest -n auto export/tests

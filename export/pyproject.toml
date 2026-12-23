@@ -22,7 +22,7 @@ dependencies = [
 
 [dependency-groups]
 # For export/tests: uv run --project export pytest export/tests
-dev = ["pytest==8.4.2"]
+dev = ["pytest==8.4.2", "pytest-xdist==3.8.0"]
 
 [tool.uv]
 # The exporter imports the model code from the repo root (camera_chess/), so nothing is installed
