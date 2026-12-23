@@ -90,9 +90,9 @@ don't match (a download of another encoding, or frames out of step) is reported.
 
 | Split | Frames | Positions | Games | Videos |
 | :--- | ---: | ---: | ---: | ---: |
-| train | 14,216 | 4,715 | 130 | 130 |
+| train | 15,896 | 5,269 | 152 | 139 |
 | validation | 1,803 | 604 | 15 | 15 |
-| test | 1,899 | 660 | 17 | 17 |
+| test | 2,089 | 724 | 19 | 18 |
 
 Splits are by whole video: no video is in two. Test and then validation are each 10% of the frames, as whole videos
 picked by a hash of their ids.

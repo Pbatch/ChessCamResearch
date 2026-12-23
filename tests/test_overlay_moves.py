@@ -1,3 +1,6 @@
+import shutil
+
+import av
 import chess
 import numpy as np
 import pytest
@@ -180,7 +183,33 @@ def cut_with_keyframes(monkeypatch, keyframes, *args):
 def test_a_cut_copies_from_the_last_keyframe_before_it(monkeypatch):
     start, cmd = cut_with_keyframes(monkeypatch, [0.04, 5.04, 10.04], 8.6, 20.0)
     assert start == 5.04
-    assert cmd[cmd.index("-ss") + 1] == "5.050" and "copy" in cmd and cmd[cmd.index("-t") + 1] == "14.960"
+    assert cmd[cmd.index("-ss") + 1] == "5.240" and "copy" in cmd and cmd[cmd.index("-t") + 1] == "14.960"
+
+
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="needs ffmpeg")
+@pytest.mark.parametrize("suffix", ["mp4", "mkv"])
+def test_a_cut_video_starts_at_the_second_returned(tmp_path, suffix):
+    # ffmpeg seeks to a time before the one asked for in an MKV, as in the fragmented MP4s from YouTube
+    path, out, fps = tmp_path / f"in.{suffix}", tmp_path / "out.mp4", 25
+    rng = np.random.default_rng(0)
+    with av.open(str(path), "w") as container:
+        stream = container.add_stream("libx264", rate=fps)
+        stream.width, stream.height, stream.pix_fmt = 64, 48, "yuv420p"
+        stream.codec_context.gop_size = 50
+        stream.codec_context.options = {"bf": "2", "b_strategy": "0", "sc_threshold": "0"}
+        for _ in range(200):
+            image = rng.integers(0, 256, (48, 64, 3), dtype=np.uint8)
+            container.mux(stream.encode(av.VideoFrame.from_ndarray(image, format="rgb24")))
+        container.mux(stream.encode())
+
+    def frames(video):
+        with av.open(str(video)) as container:
+            return [f.to_ndarray(format="rgb24") for f in container.decode(video=0)]
+
+    start = overlay_moves.cut_video(str(path), str(out), 5.0, None)
+    assert start == pytest.approx(4.0, abs=0.1)
+    first = overlay_moves.frame_at(str(path), start)
+    assert np.array_equal(frames(out)[0], frames(path)[first])
 
 
 def test_a_cut_skips_a_keyframe_before_the_last_games_last_move(monkeypatch):

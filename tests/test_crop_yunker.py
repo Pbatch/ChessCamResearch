@@ -3,6 +3,7 @@
 import av
 import numpy as np
 import pytest
+from av.video.frame import PictureType
 
 from camera_chess.videos.make_training_data import crop_script
 
@@ -19,11 +20,13 @@ def video(tmp_path_factory):
         stream = container.add_stream("libx264", rate=FPS)
         stream.width, stream.height, stream.pix_fmt = 64, 48, "yuv420p"
         stream.codec_context.gop_size = 10
-        stream.codec_context.options = {"bf": "2", "sc_threshold": "0"}
+        stream.codec_context.options = {"bf": "2", "b_strategy": "0", "sc_threshold": "0"}
         for _ in range(FRAMES):
             image = rng.integers(0, 256, (48, 64, 3), dtype=np.uint8)
             container.mux(stream.encode(av.VideoFrame.from_ndarray(image, format="bgr24")))
         container.mux(stream.encode())
+    with av.open(str(path)) as container:
+        assert any(frame.pict_type == PictureType.B for frame in container.decode(video=0))
     return path
 
 

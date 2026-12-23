@@ -35,6 +35,7 @@ class DatasetName(str, Enum):
     CHARLOTTE_CHESS = "charlotte_chess"
     CHESSBASE_INDIA = "chessbase_india"
     ANNA_CRAMLING = "anna_cramling"
+    COFFEECHESS = "coffeechess"
     CHESSQ_TEST = "chessq_test"
     CHESSQ_TEST_WHOLE = "chessq_test_whole"
 
