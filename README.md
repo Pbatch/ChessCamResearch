@@ -11,6 +11,7 @@ uv run ruff check .
 uv run ty check
 uv run pytest
 uv run pytest -m "not slow and not data"  # fast local unit tests
+uv run --project export pytest export/tests  # the LiteRT exporter, in its own environment
 uv run pre-commit install  # once: ruff, ty and uv lock --check on each commit
 ```
 

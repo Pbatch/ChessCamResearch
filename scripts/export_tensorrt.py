@@ -41,6 +41,29 @@ class TensorRTModel(nn.Module):
         return F.softmax(self.model(self.normalize(image)), dim=-1)
 
 
+def export(checkpoint: Path, output: Path, *, opset: int = 17, batch: int = 16, device: str = "cuda") -> None:
+    """Write the checkpoint's model to ``output`` as ONNX, for a fixed batch at its own resolution"""
+    resolution = int(read_safetensors_metadata(checkpoint)["resolution"])
+    recognizer = load_safetensors_model(checkpoint, device=device).float()
+    if recognizer.is_vit:
+        bake_pos_embed(recognizer.encoder, resolution)
+    model = TensorRTModel(recognizer).to(device).eval()
+    dummy = torch.zeros(batch, resolution, resolution, 4, dtype=torch.uint8, device=device)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with torch.no_grad():
+        torch.onnx.export(
+            model,
+            (dummy,),
+            str(output),
+            dynamo=False,
+            opset_version=opset,
+            input_names=["image"],
+            output_names=["probs"],
+            do_constant_folding=True,
+        )
+    logger.info(f"-> {output} ({output.stat().st_size / 1e6:.1f} MB, {resolution}px, batch {batch})")
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("checkpoint", type=Path)
@@ -48,26 +71,7 @@ def main() -> None:
     p.add_argument("--opset", type=int, default=17)
     p.add_argument("--batch", type=int, default=16)
     args = p.parse_args()
-
-    resolution = int(read_safetensors_metadata(args.checkpoint)["resolution"])
-    recognizer = load_safetensors_model(args.checkpoint, device="cuda").float()
-    if recognizer.is_vit:
-        bake_pos_embed(recognizer.encoder, resolution)
-    model = TensorRTModel(recognizer).cuda().eval()
-    dummy = torch.zeros(args.batch, resolution, resolution, 4, dtype=torch.uint8, device="cuda")
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    with torch.no_grad():
-        torch.onnx.export(
-            model,
-            (dummy,),
-            str(args.output),
-            dynamo=False,
-            opset_version=args.opset,
-            input_names=["image"],
-            output_names=["probs"],
-            do_constant_folding=True,
-        )
-    logger.info(f"-> {args.output} ({args.output.stat().st_size / 1e6:.1f} MB, {resolution}px, batch {args.batch})")
+    export(args.checkpoint, args.output, opset=args.opset, batch=args.batch)
 
 
 if __name__ == "__main__":
