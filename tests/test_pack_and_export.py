@@ -8,10 +8,8 @@ import tarfile
 from pathlib import Path
 
 import numpy as np
-import onnx
 import pytest
 import torch
-from onnx import TensorProto, helper, numpy_helper
 from PIL import Image
 from torch import nn
 
@@ -78,6 +76,9 @@ def test_export_onnx_browser_model_outputs_probabilities() -> None:
 
 
 def test_export_onnx_store_weights_fp16_casts_float_initializers(tmp_path: Path) -> None:
+    onnx = pytest.importorskip("onnx")
+    from onnx import TensorProto, helper, numpy_helper
+
     w = np.array([1.5, -2.25, 0.5], dtype=np.float32)
     init = numpy_helper.from_array(w, name="w")
     node = helper.make_node("Identity", ["w"], ["y"])

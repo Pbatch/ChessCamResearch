@@ -9,9 +9,9 @@ Uses heavy color augmentation (full hue rotation hsv_h=0.5, saturation/value jit
 scale, and translation so the detector generalizes across unseen board palettes and layouts.
 
 Usage:
-  uv run python -m scripts.overlay_benchmark.train_yolo --prepare-only
-  uv run python -m scripts.overlay_benchmark.train_yolo --epochs 25
-  uv run python -m scripts.overlay_benchmark.train_yolo --holdout-source chessflow --out-weights models/overlay_board_yolo26n_no_chessflow.pt
+  uv run --group yolo python -m scripts.overlay_benchmark.train_yolo --prepare-only
+  uv run --group yolo python -m scripts.overlay_benchmark.train_yolo --epochs 25
+  uv run --group yolo python -m scripts.overlay_benchmark.train_yolo --holdout-source chessflow --out-weights models/overlay_board_yolo26n_no_chessflow.pt
 """
 
 import argparse

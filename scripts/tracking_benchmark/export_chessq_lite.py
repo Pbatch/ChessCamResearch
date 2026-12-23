@@ -6,7 +6,7 @@ The orientation head only predicts the viewing direction, from the encoder's out
 ChessQueriesModel.forward, which gives the square probabilities, never uses it, so leaving it out changes no square
 probability. The FP32 copy scores ChessQ Test as its card reports V5: 18/50 exact boards, 96.72% of squares.
 
-Usage: uv run python -m scripts.tracking_benchmark.export_chessq_lite [--version v6]
+Usage: uv run --group onnx python -m scripts.tracking_benchmark.export_chessq_lite [--version v6]
 """
 
 import argparse

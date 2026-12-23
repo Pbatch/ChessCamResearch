@@ -10,7 +10,7 @@ The weights stay FP32; TensorRT builds an FP16 engine from them. The attention c
 give the board's orientation.
 
 Usage:
-    uv run python -m scripts.export_tensorrt \
+    uv run --group onnx python -m scripts.export_tensorrt \
         models/chessq-chesscam-dinov3-448-fp32.safetensors \
         models/chessq-chesscam-dinov3-448.onnx
 """
