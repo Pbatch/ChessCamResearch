@@ -19,12 +19,13 @@ from camera_chess.chessqueries.data.slcc import SLCC
 
 pytestmark = pytest.mark.data
 
-# --- Frozen release identity (SLCC v1) -------------------------------------
+# --- Frozen release identity (SLCC v1, with the v1.1 label corrections) ----
 # The manifest is reconstructed from the release, so its bytes can change (serializer, fingerprints) while the
 # data doesn't. Pin the upstream release manifest it was built from, and the fields that define the benchmark.
+# The six v1.1 corrections (label-corrections.json upstream) are patched on top of the v1 reconstruction.
 RELEASE_MANIFEST_SHA256 = "3c6137508de17472bd97470cd3f7d218e585db9f24a77574165029d16401e375"
 CONTENT_FIELDS = ("sample_id", "split", "gt_fen", "game_id", "video_id", "frame_index", "crop_bbox")
-CONTENT_SHA256 = "0cea0e9f9ebc85d4d3779cfe23ecec84e996e84d0f8a16dc8da9034d499a0176"
+CONTENT_SHA256 = "baac9c1372904ea576cb452b8e3f1c62cd12858f26d01c58bf5adc9d6f362710"
 N_SAMPLES = 2174
 SPLIT_COUNTS = {"train": 1475, "val": 326, "test": 373}
 N_GAMES = 152
