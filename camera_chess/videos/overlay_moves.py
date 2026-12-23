@@ -2,7 +2,7 @@
 
 Each video needs `overlay_roi` ([x, y, width, height] of the 2D board, white or black at the bottom) in
 video_config.yaml, which camera_chess.videos.find_boards or roi_labeller writes. Each frame's board is read by
-ChessQ Lite V6 Nano on TensorRT (`NanoClassifier`), with automatic fallback to ChessQ Lite V6 (`LiteClassifier`).
+ChessQ Lite V6 Nano on TensorRT (`NanoClassifier`), or ChessQ Lite V6 (`LiteClassifier`).
 The game is followed by accepting the legal move (or pair of moves) that best explains the overlay, by the summed
 log-probability of every square, for several frames in a row. Scoring with probabilities, not hard labels, stops one
 confidently misread piece from picking the wrong move.
@@ -12,10 +12,10 @@ position. Anything else, such as the camera view or the wall once the overlay is
 where the overlay's 8x8 grid doesn't fill its box, such as a full-screen board on an end screen, part of which can pass
 for a position late in a game (see is_overlay).
 
-Usage: python -m camera_chess.videos.overlay_moves -d yunker/Br8Y3kCJRCs [-d ...] [--classifier nano|lite]
-By default uses ChessQ Lite V6 Nano (`nano`, 384px on TensorRT), and automatically falls back to ChessQ Lite V6
-(`lite`, 644px) on any video where `nano` finds no games or ends with >1 mismatched squares (disable with
---no-fallback). [--jobs 4]
+Usage: python -m camera_chess.videos.overlay_moves -d yunker/Br8Y3kCJRCs [-d ...] [--classifier nano|lite] [--retry] [--jobs 4]
+By default uses ChessQ Lite V6 Nano (`nano`, 384px on TensorRT). With --retry, reads again with ChessQ Lite V6 (`lite`,
+644px) any video where `nano` finds no games or ends with >1 mismatched squares, which make_training_data leaves out.
+That takes about 2 minutes a video, one at a time.
 Writes gt.pgn and overlay_moves.json (with each move's time) to the dataset. A new game starts whenever the start
 position comes back, and a video of several games is cut into a dataset per game, `<dataset>_game_N` (see write).
 
@@ -472,8 +472,8 @@ class LiteClassifier(ChessQClassifier):
 
 
 CLASSIFIERS = ("nano", "lite")
-# Acceptable end_mismatches before falling back from nano to lite
-FALLBACK_MISMATCHES = 1
+# Acceptable end_mismatches before --retry reads a video again with lite
+RETRY_MISMATCHES = 1
 
 
 # The worker process's classifier, built once by start_worker
@@ -506,8 +506,8 @@ def tracked(datasets, jobs, classifier="nano"):
         yield from pool.imap_unordered(track_dataset, datasets)
 
 
-def _needs_fallback(games: list[dict]) -> bool:
-    return not games or any(g.get("end_mismatches", 0) > FALLBACK_MISMATCHES for g in games)
+def _needs_retry(games: list[dict]) -> bool:
+    return not games or any(g.get("end_mismatches", 0) > RETRY_MISMATCHES for g in games)
 
 
 def _is_better(candidate: list[dict], baseline: list[dict]) -> bool:
@@ -552,7 +552,7 @@ def _release_worker() -> None:
             pass
 
 
-def main(datasets, jobs=4, classifier="nano", fallback=True):
+def main(datasets, jobs=4, classifier="nano", retry_failed=False):
     if classifier == "lite" and jobs > 1:
         # Its TensorRT context takes about 2.9 GB, so a second one doesn't fit beside it on a 6 GB GPU
         logger.info("Reading one video at a time, as ChessQ Lite takes most of the GPU's memory")
@@ -560,23 +560,25 @@ def main(datasets, jobs=4, classifier="nano", fallback=True):
     retry: dict[str, list[dict]] = {}
     # Written here, one at a time, as cutting a video of several games saves the shared video_config.yaml
     for dataset, games in tracked(datasets, jobs, classifier):
-        if classifier == "nano" and fallback and _needs_fallback(games):
-            logger.warning(f"{dataset}: nano incomplete ({len(games)} games); queuing fallback to lite")
-            retry[dataset] = games
-            continue
+        if classifier == "nano" and _needs_retry(games):
+            if retry_failed:
+                logger.warning(f"{dataset}: nano incomplete ({len(games)} games); queuing retry with lite")
+                retry[dataset] = games
+                continue
+            logger.warning(f"{dataset}: nano incomplete ({len(games)} games); --retry reads it again with lite")
         write(dataset, games)
         _log_games(dataset, games)
 
     if retry:
         # Free nano's GPU context before loading LiteClassifier (~2.9 GB VRAM)
         _release_worker()
-        logger.info(f"Retrying {len(retry)} video(s) with ChessQ Lite fallback: {sorted(retry)}")
+        logger.info(f"Retrying {len(retry)} video(s) with ChessQ Lite: {sorted(retry)}")
         for dataset, lite_games in tracked(list(retry), jobs=1, classifier="lite"):
             chosen = lite_games if _is_better(lite_games, retry[dataset]) else retry[dataset]
             if chosen is lite_games:
-                logger.info(f"{dataset}: using lite fallback result")
+                logger.info(f"{dataset}: using lite's result")
             else:
-                logger.warning(f"{dataset}: lite fallback did not improve on nano; keeping nano result")
+                logger.warning(f"{dataset}: lite did not improve on nano; keeping nano result")
             if chosen:
                 write(dataset, chosen)
                 _log_games(dataset, chosen)
@@ -590,12 +592,12 @@ if __name__ == "__main__":
         "--classifier",
         choices=CLASSIFIERS,
         default="nano",
-        help="nano (default, ChessQ Lite V6 Nano with lite fallback) or lite (ChessQ Lite V6)",
+        help="nano (default, ChessQ Lite V6 Nano) or lite (ChessQ Lite V6)",
     )
     parser.add_argument(
-        "--no-fallback",
+        "--retry",
         action="store_true",
-        help="do not automatically fall back from nano to lite when a video has 0 games or >1 end_mismatches",
+        help="read videos again with lite when nano finds 0 games or >1 end_mismatches (slow)",
     )
     args = parser.parse_args()
-    main(args.dataset, args.jobs, args.classifier, fallback=not args.no_fallback)
+    main(args.dataset, args.jobs, args.classifier, retry_failed=args.retry)
