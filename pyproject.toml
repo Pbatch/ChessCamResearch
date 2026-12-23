@@ -59,7 +59,7 @@ tensorrt = ["tensorrt-cu13>=10,<11"]
 # Training the YOLO overlay detector (scripts/overlay_benchmark/train_yolo.py), which it then exports to ONNX
 yolo = ["ultralytics==8.4.197", { include-group = "onnx" }]
 # Submitting ChessQueries training runs to Modal (scripts/train_chessqueries_modal.py) and logging them to W&B.
-# The Modal image pins its own copy of the training dependencies; this group is the local side.
+# The Modal image installs the main dependencies and this group from uv.lock.
 modal = [
     "modal==1.6.2",
     "wandb==0.22.3",
