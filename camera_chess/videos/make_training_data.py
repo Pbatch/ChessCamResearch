@@ -15,7 +15,7 @@ long games and near-identical frames don't outweigh the other datasets.
 A frame whose label the app's model disagrees with on more than MAX_DISAGREEMENTS squares is dropped, as that is a
 takeback, a camera cut or a board being reset rather than a hard frame, and a video losing more than MAX_DROPPED of
 its frames is left out for a look. Frames the model merely gets a few squares wrong are kept, as those are what the
-data is for.
+data is for. When the overlay ends more than END_MISMATCHES squares off the moves read, the last position is dropped.
 
 Each crop is exactly the 3D board region, as the app crops the region someone draws. The 2D overlay shows the answer,
 so any part of it inside a crop (where it overlaps the board region) is blacked out.
@@ -74,7 +74,8 @@ MAX_DISAGREEMENTS = 16
 # dropped as a timing/sync mismatch rather than kept as a hard frame
 NEIGHBOR_MARGIN = 2
 # Squares the overlay's last position may differ from the moves read by: a missed move changes at least two, while an
-# arrow or highlight can hide one (four benchmark games end one square off and replay fine)
+# arrow or highlight can hide one (four benchmark games end one square off and replay fine). Past this the moves after
+# the last one read are unknown, so the position after it is dropped; those before it had a later move confirm them.
 END_MISMATCHES = 1
 MAX_DROPPED = 0.2
 JPEG_QUALITY = 95
@@ -241,9 +242,11 @@ def choose(dataset, checked=True):
                 f"{dataset}'s chesscam_probs are for another region; rerun camera_chess.videos.chesscam_model "
                 f"--model {MODEL}"
             )
+    # The last move the frames may be labelled with
+    last_ply = len(game["moves"])
     if game.get("end_mismatches", 0) > END_MISMATCHES:
-        logger.warning(f"{dataset}: the overlay's last position disagrees with the moves read; skipped")
-        return [], "skipped"
+        logger.info(f"{dataset}: the overlay's last position disagrees with the moves read; dropping that position")
+        last_ply -= 1
 
     times = snap_times(game, probs, meta["fps"]) if checked else list(game["times"])
     stood = positions(game, times=times)
@@ -255,6 +258,8 @@ def choose(dataset, checked=True):
         while pos_idx + 1 < len(stood) and t > stood[pos_idx][2]:
             pos_idx += 1
         ply = len(board.move_stack)
+        if ply > last_ply:
+            continue
         since_move = round(t - times[ply - 1], 2)
         until_move = round(times[ply] - t, 2) if ply < len(times) else None
         if not checked:

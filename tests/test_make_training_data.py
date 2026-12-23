@@ -112,6 +112,19 @@ def test_videos_the_model_mostly_disagrees_with_are_skipped(dataset, monkeypatch
     assert make_training_data.make("yunker/x", tmp_path) == []
 
 
+@pytest.mark.parametrize(("end_mismatches", "plies"), [(1, {1, 2, 3}), (2, {1, 2})])
+def test_only_the_last_position_is_dropped_when_the_overlay_ends_elsewhere(dataset, monkeypatch, end_mismatches, plies):
+    game = {"moves": ["e2e4", "e7e5", "g1f3"], "times": [10.0, 20.0, 30.0], "end_mismatches": end_mismatches}
+    monkeypatch.setattr(make_training_data, "load_game", lambda d: game)
+    # Read each position from its move on
+    dataset[:] = 0
+    for board, start, _ in positions(game):
+        dataset[round(start * 4) :] = 0
+        dataset[round(start * 4) :, np.arange(64), labels(board)] = 1
+    kept, _ = make_training_data.choose("yunker/x")
+    assert {ply for _, _, _, ply, _, _ in kept} == plies
+
+
 def test_probabilities_for_another_region_are_refused(dataset, monkeypatch, tmp_path):
     monkeypatch.setattr(make_training_data, "load_game", lambda d: GAME)
     monkeypatch.setattr(make_training_data, "load_config", lambda d: {"roi": [1, 1, 8, 8], "overlay_roi": [0, 0, 1, 1]})
