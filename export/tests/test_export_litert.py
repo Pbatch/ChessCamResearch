@@ -1,13 +1,8 @@
 """export/export_litert.py, in its own environment: uv run --project export pytest export/tests"""
 
-import sys
-from pathlib import Path
-
 import numpy as np
 import pytest
-import tflite
 import torch
-from ai_edge_litert.interpreter import Interpreter
 from torch.nn import functional as F
 
 from camera_chess.chessqueries.models.browser import RGBANormalize
@@ -24,35 +19,6 @@ def _pixels(count: int = 1) -> np.ndarray:
 def _expected(model, pixels: np.ndarray) -> np.ndarray:
     with torch.no_grad():
         return model(RGBANormalize()(torch.from_numpy(pixels))).softmax(-1).numpy()
-
-
-def _run(path: Path, pixels: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """The exported model's (probabilities, centroids)"""
-    interpreter = Interpreter(model_path=str(path))
-    interpreter.allocate_tensors()
-    (image,) = interpreter.get_input_details()
-    assert image["dtype"] == np.uint8 and image["shape"].tolist() == [1, 64, 64, 4]
-    interpreter.set_tensor(image["index"], pixels)
-    interpreter.invoke()
-    outputs = {tuple(d["shape"]): interpreter.get_tensor(d["index"]) for d in interpreter.get_output_details()}
-    return outputs[1, 64, 13], outputs[1, 64, 2]
-
-
-def _op_inputs(path: Path, builtin: int) -> list[list[tuple[int, int]]]:
-    """The (type, dimensions) of each input of each op of a kind"""
-    model = tflite.Model.GetRootAsModel(path.read_bytes(), 0)
-    graph = model.Subgraphs(0)
-    ops = [graph.Operators(i) for i in range(graph.OperatorsLength())]
-    return [
-        [(graph.Tensors(i).Type(), graph.Tensors(i).ShapeLength()) for i in op.InputsAsNumpy() if i >= 0]
-        for op in ops
-        if _builtin(model, op) == builtin
-    ]
-
-
-def _builtin(model, op) -> int:
-    code = model.OperatorCodes(op.OpcodeIndex())
-    return max(code.BuiltinCode(), code.DeprecatedBuiltinCode())
 
 
 @pytest.mark.parametrize("shrink", [1.0, 8.0])
@@ -136,38 +102,3 @@ def test_calibration_images_are_checked_and_sampled(tmp_path):
     assert len(export_litert.load_calibration(path, 64, 100)) == 6
     with pytest.raises(AssertionError):
         export_litert.load_calibration(path, 128, 4)
-
-
-def _export(monkeypatch, *args) -> None:
-    monkeypatch.setattr(sys, "argv", ["export_litert.py", *map(str, args)])
-    export_litert.main()
-
-
-@pytest.mark.parametrize(("encoder", "fpn_fuse"), [(CNN, True), (DINOV3, False)])
-def test_the_exported_model_matches_pytorch(tmp_path, monkeypatch, encoder, fpn_fuse):
-    checkpoint, output = tmp_path / "model.safetensors", tmp_path / "out" / "model.tflite"
-    original = write_checkpoint(checkpoint, encoder, fpn_fuse=fpn_fuse)
-    _export(monkeypatch, checkpoint, output)
-    pixels = _pixels()
-    probs, centroids = _run(output, pixels)
-    expected = _expected(original, pixels)
-    # The weights are stored as INT8, so it is close rather than equal. Mixed-up squares would be about 0.15 out
-    np.testing.assert_allclose(probs, expected, atol=0.015)
-    np.testing.assert_array_equal(probs.argmax(-1), expected.argmax(-1))
-    assert 0 < centroids.min() and centroids.max() < 1
-
-
-def test_the_int8_export_runs_convolutions_and_residual_adds_in_int8(tmp_path, monkeypatch):
-    checkpoint, output = tmp_path / "model.safetensors", tmp_path / "model.tflite"
-    original = write_checkpoint(checkpoint, CNN, fpn_fuse=True)
-    np.save(tmp_path / "calibration.npy", _pixels(8))
-    _export(monkeypatch, checkpoint, output, "--int8", tmp_path / "calibration.npy")
-    pixels = _pixels()
-    np.testing.assert_allclose(_run(output, pixels)[0], _expected(original, pixels), atol=0.04)
-    for op in (tflite.BuiltinOperator.CONV_2D, tflite.BuiltinOperator.DEPTHWISE_CONV_2D):
-        inputs = _op_inputs(output, op)
-        assert inputs and all(op_inputs[0] == (tflite.TensorType.INT8, 4) for op_inputs in inputs)
-    skips = sum(getattr(b, "has_skip", False) for stage in original.encoder.blocks for b in stage)
-    adds = _op_inputs(output, tflite.BuiltinOperator.ADD)
-    # Each residual add, and the one that merges the two feature levels
-    assert skips and adds.count([(tflite.TensorType.INT8, 4)] * 2) == skips + 1

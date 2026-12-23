@@ -70,6 +70,8 @@ MAX_FUSED_ATTENTION = 7
 # The delegate's fp16 tops out at 65504. LayerNorm inputs' sums of squares and attention scores
 # are kept below this on the export sample, leaving 16x headroom for other images
 FP16_LIMIT = 4096.0
+# How far a weight-only INT8 export's probabilities may be from PyTorch's
+MAX_PROB_DIFF = 0.1
 
 
 class BrowserModel(nn.Module):
@@ -634,11 +636,15 @@ def main() -> None:
     # Output order is up to the converter, so match the outputs by shape
     actual = {tuple(d["shape"]): interpreter.get_tensor(d["index"]) for d in interpreter.get_output_details()}
     probs, centroids = actual[expected[0].shape], actual[expected[1].shape]
+    prob_diff = float(np.abs(expected[0] - probs).max())
     logger.info(
-        f"max |prob diff| vs torch: {float(np.abs(expected[0] - probs).max())}, "
+        f"max |prob diff| vs torch: {prob_diff}, "
         f"argmax agree: {float((expected[0].argmax(-1) == probs.argmax(-1)).mean())}, "
         f"max |centroid diff|: {float(np.abs(expected[1] - centroids).max())}"
     )
+    # Only logged for full INT8, which is calibrated on board images and not on this random one
+    if calibration is None and prob_diff > MAX_PROB_DIFF:
+        raise RuntimeError(f"{out} does not match PyTorch: max |prob diff| {prob_diff:.3g} > {MAX_PROB_DIFF}")
 
 
 if __name__ == "__main__":

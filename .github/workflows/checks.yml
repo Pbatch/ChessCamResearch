@@ -43,4 +43,4 @@ jobs:
           # Restoring the multi-GB cache takes longer than downloading the packages again
           enable-cache: false
       - run: uv sync --project export --locked
-      - run: uv run --project export pytest -n auto export/tests
+      - run: uv run --project export pytest export/tests
