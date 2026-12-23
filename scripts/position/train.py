@@ -58,6 +58,7 @@ FIXED_TRAIN_KEYS = (
     "charlotte_chess_pos",
     "chessbase_india_pos",
     "anna_cramling_pos",
+    "coffeechess_pos",
 )
 
 

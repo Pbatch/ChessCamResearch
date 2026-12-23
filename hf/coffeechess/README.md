@@ -65,7 +65,9 @@ are read from the 2D board shown in the video.
 
 | Split | Frames | Positions | Games | Videos |
 | :--- | ---: | ---: | ---: | ---: |
-SPLIT_ROWS
+| train | 15,645 | 5,395 | 146 | 142 |
+| validation | 2,063 | 725 | 18 | 18 |
+| test | 1,992 | 705 | 16 | 16 |
 
 No video is in two splits, but the same players, tables and boards appear in many videos.
 

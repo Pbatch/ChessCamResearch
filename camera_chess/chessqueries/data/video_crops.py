@@ -81,3 +81,7 @@ class ChessBaseIndia(VideoCropDataset):
 
 class MaDDChessClub(VideoCropDataset):
     name = DatasetName.MADD_CHESS_CLUB
+
+
+class CoffeeChess(VideoCropDataset):
+    name = DatasetName.COFFEECHESS

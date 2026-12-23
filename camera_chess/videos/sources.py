@@ -120,15 +120,6 @@ VIDEO_SOURCES: dict[str, VideoSource] = {
             offset=0.05,
             youtube_url="https://www.youtube.com/@MelthamandDenbyDaleChessClub",
         ),
-    )
-}
-
-# Sources still being harvested and labelled, which harvest and make_hf_dataset take but training doesn't, as it would
-# fail without their crops and splits. Move one into VIDEO_SOURCES, and add its DatasetName and VideoCropDataset, once
-# make_training_data has written its crops and camera_chess.videos.splits its splits.
-PENDING_SOURCES: dict[str, VideoSource] = {
-    s.name: s
-    for s in (
         VideoSource(
             name="coffeechess",
             display_name="CoffeeChess",
@@ -139,3 +130,8 @@ PENDING_SOURCES: dict[str, VideoSource] = {
         ),
     )
 }
+
+# Sources still being harvested and labelled, which harvest and make_hf_dataset take but training doesn't, as it would
+# fail without their crops and splits. Move one into VIDEO_SOURCES, and add its DatasetName and VideoCropDataset, once
+# make_training_data has written its crops and camera_chess.videos.splits its splits.
+PENDING_SOURCES: dict[str, VideoSource] = {}
