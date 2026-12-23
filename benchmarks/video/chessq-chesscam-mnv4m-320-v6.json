@@ -1,0 +1,3723 @@
+{
+  "model_id": "chessq-chesscam-mnv4m-320-v6",
+  "label": "ChessCam MobileNetV4 v6",
+  "video_model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+  "probs": "chesscam_probs_chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+  "fps": 4,
+  "evaluated_at": "2026-12-20T00:40:15.175920+00:00",
+  "channels": [
+    "anna_cramling",
+    "charlotte_chess",
+    "chessbase_india",
+    "chessflow",
+    "madd_chess_club",
+    "yunker"
+  ],
+  "test_manifest_sha256": "6eb2bfd72e03a5f0719420b02eec2c10e490c9006d9fe3850849c07cd58faa6f",
+  "probs_sha256": {
+    "yunker/1cglIHK5S-8": "77ce156b1426a8afef55ed8d5dab343f49a0536c1578e5d2c8cd15a6110e8c8d",
+    "yunker/31vIcoMCom4": "f146a1ae63d6ca77f6854cfc9c6a3ab626c231499c4fb579a8ba328fda58e167",
+    "yunker/3G7sWOB-OU8": "77fd117cc427f783b084a187df5e5b589dbe54a14a819a7b28a10f29dbcba35b",
+    "yunker/3k-bSLdy7-8": "45a4e7a7271a1d7ebc9b48d8f564ea86caf8ee5fc26f54e99021e82644564891",
+    "yunker/4zAdsiiIzDg": "70aa779356e2d74a83e6b42c61131e335f3e189c0ed6b5b4b7ece61afba12030",
+    "yunker/5B889oluZo8": "d7ee2b8b7c102e9f2f17639b494cfb1d951b48e81552c178894992d1e084ce97",
+    "yunker/7-adJ86f1PA": "e76cac1bfff5263dd0656b0359226ea894732738a63db256ab38ec43dc354772",
+    "yunker/DRE86n82nHA": "1d169d26443ffbcc43a3961c7ef5e7da6aa5a2aa698dd2eebd90695a94f27b27",
+    "yunker/FjRJe4zhyXc": "887503a280ce1ced3fac95e55aee3d783167aa1088d3ccc02182a5a9f4618513",
+    "yunker/GpY6PoMvl8w": "3c5678ac2b2698311398c3770d2a79acdc016c04e4c83a58ea940c6645421553",
+    "yunker/HEWEqTf25jM": "cf75ed490837c9b44cd75ea44e64fb169cdf20700ad21ec32dcdd6ce2143bcd5",
+    "yunker/JmwTWzGfF6s": "27338a0aa55f5b18c47dd5173d37b380d7ac3ded7147ecb9d8520c1fbc809c40",
+    "yunker/LEYxdEWJXCg": "4f66877d346dbea98f8b3212d206c9791ae3bce8b0f6eb687dd80264aca3669b",
+    "yunker/Ld1d_gt-dLY": "6b7ce7c36f578ac0e93f64b5582d1ec62514c4e5cbc391d09a2fc2a3a255ab6d",
+    "yunker/OcPPWH0anEQ_game_1": "250a1381f40d18860ae04cb939e46b22fee3f9baa0fd81abd2477a699a4b3c57",
+    "yunker/OcPPWH0anEQ_game_2": "4ed3faeda563a4bb03a9b8b8e1af082f7652f4968774273f789360b2fceb483e",
+    "yunker/Y4-6LDjT7VA": "a56897206b524d43cf361c611fb74058fa5b4a34ae0afda850519d346aaa7e3c",
+    "yunker/a1yWVHJAB3s": "3b425bcc18fad016d8b09c9894a5476752ca65a2599b1e805bc0cbad5c1b1441",
+    "yunker/aWYRbxWQ-Xk": "dcf92661ffbf990e6ade168f6a3d300571fafb946da3024adb42a6f5aa847b59",
+    "yunker/dL6QSkAFqM4": "350964b9d1c2cff2578bb014050b4884d6fe9212cc041103e6d2e3942f6f5b69",
+    "yunker/e9vj3dWt88c": "07a12f8f9547099580dbbd33ba355f58ac41b96be1dab89fb3985d8282d43257",
+    "yunker/gaol8FNzUgs": "4b81f496e54fbc814f84e469ea3000ba9ca49f179f458988a38ab12533be1c3d",
+    "yunker/gh31rtl846Q": "dbddd83b7127e27875526efb5fc02dc339c1e9295bec79b893982e68d9e139c4",
+    "yunker/i4P-sHzoidw": "56833fb31dc45df10b464e72b1ac819a1a60d53ba702ce0c81a8d4dc5bda4d58",
+    "yunker/jLVldBkODPY": "2dc9c631f57c14abf9818dd031b26072d64407c11363f66b44203c14f62b4a46",
+    "yunker/jirreI-B5T0": "af2f76f69b87b1916013714882cb8c7f14e622814cf2809441b6d98bd38476e0",
+    "yunker/kVsxd8pfKYs": "3162a41ba5afb175499b418210b90f358ed1fa287d29ac55179862bde86421e4",
+    "yunker/kXIIaqagXY0": "035905f433c674862876921b4011e1cd3e4d2fbdab22a4db4a35400ce1db8fd7",
+    "yunker/nP3Coyk8Puc": "aed91aed86d10e501a96f26a5afaeacadf2d9259311aa221936b236641d98588",
+    "yunker/piryzKpVkYA": "d61ca4316600e8d8747d923f2ad2769247676f096baef68e883693022bb3b85b",
+    "yunker/qVXO6MSyufE_game_1": "2160a33407afcc3c14a8f9ad13dae2c739b415c1f9b622f090be65c7fcaa2e1b",
+    "yunker/qVXO6MSyufE_game_2": "f65bf991e98d063a5e0d7660f0c1ef178e55c134bda11be0e3c4b2797346dea9",
+    "yunker/qYtnxXp53f8": "10bb8524860b6f9ccde19f863324e8e0b9d83dc1e6e5cd9274e48d183b7fba0b",
+    "yunker/sDjVf9kMpaY": "a62a57f0c5b5880c16e43044bb56ebe5870d7d447e7189ae83c7b43759a0893f",
+    "yunker/t-umyzH-FwM": "a2fc43842a519e89830e1fbcfac96baca8e75054d5ea96128327c78c2ae8dc54",
+    "yunker/u9b9H06ONTU": "b2e0cfebf18512aeaa5f70b1028ba07bd35d3c76c3cd84c8193586f7a9fe2559",
+    "yunker/uFcrlw0z4us": "93b9d057b431a478a6a3b0cedc9ee4593a576cb109721de0cf0fd55a98ad73d0",
+    "yunker/ueBm5J4hVBs": "af3febe77907a9e59a91138633d46c33669a854966680b431792b2df49af71cd",
+    "yunker/uxTiSifg3eY": "b86d9f2f0fb678330015c59a3f62a442e9efadbba2f1f503f936539235d63743",
+    "yunker/vngTeLz1tO0": "77255f4f1594d3122845ed463321db6a74087d804d77ddb9f313d5de391d9dc9",
+    "yunker/wD345B4ycww": "de67840440110658898a711a650d30ea646faa6e5732361399c1ebefc4b2903e",
+    "yunker/woFFzNqdzI8": "c9f151a2f084c6c33647d884745171caf5379a1b4520d0b3a58506cb9ef3f5b3",
+    "chessflow/0xzAaG05DJQ": "4c15d6e5f3b78f24609d5fbbdc3be0d2d7798ec260f194c0b4163cad46496edd",
+    "chessflow/4HtHxAO3UiQ": "5b64adc3868ae6dd45616c3620c01645237d2ba263d95b47e377fa12e86ff44f",
+    "chessflow/8FWMj6N8mWk": "b4e132e754da19e78bc2d017de0b3a751d7b9df94e012a4cccf31febc6745c0b",
+    "chessflow/G7jwwXn5dWE": "53ec0c3c25ec602ca8cc52dbaa3423a7c0c0a12f77c5e896a8b30ed55a80df32",
+    "chessflow/H_u5D0wdvz0": "b316e70918a4dad842a90f8027f0591baea58ec0e7391764afee171d5b00b458",
+    "chessflow/IPJhfJwJzcQ": "5cad7b777bbcf679ffce04468e020d9da7ca30ac04fe2cb105c6311e92605588",
+    "chessflow/ZOM5uucCoi0": "c53d295779c8eb1d06d607bab7b44881d2ad0a31991a55d14184f61652f04a27",
+    "chessflow/ZhDyE87HTPU": "df3994560bfc167b46673d4e7710fcec2273e5356d1eb420f867d614125e33ad",
+    "chessflow/l9ZMT-4A-c0": "d0a2fdd5632df667a6afb0ebfe68107286d2bbaa35dc86c4cb6375b7bcbce363",
+    "chessflow/mPaM5LLaRdY": "eff1158e4aa4be09b1e55a0dcc3376bb29e8b07600d7e18bfd4cc81f72373a07",
+    "chessflow/nKdENJD15-U": "1fbac2e1c7992fa6bf53965fcbaf8e7f9311efc515a48277df265d0496b1ccaf",
+    "chessflow/truSodSro-Q": "86a8470c7199953363614c41edda1ef396c1d78064d38b819a6f883e9a7484e5",
+    "chessflow/vU8NGK1NTdk": "c52518b9f91008a1d4b5ee01f9f7e7f979b7c908801e7269a2363d2a009ebf59",
+    "anna_cramling/0PwNYxcidao": "b9eb44fce1b4f6d162e3862408e95e1184278cee0bbf15da7a820efa77932b7f",
+    "anna_cramling/3dsLvQaEF2c": "1deca7d4ab54cbe1ca0ddc1decdff952d03f92aa04b969ca5dff074d1e030ee3",
+    "anna_cramling/3zqq3TxymPY": "454df08e904e8527c5d7633c855beb2c9ac38b1e4431657a58a637622a80ba43",
+    "anna_cramling/8NXHlrYqZ_M": "078b5bd6035cb09416d11c57aa49b4e1666db9e3f4c61bf494f9b649cb65ceb4",
+    "anna_cramling/AZOXgjy9Uec": "a6b28706ea684833d6efb18473a8e33fdc948585c4e43cd935bfe13b517f92f5",
+    "anna_cramling/CCOQQbeP50o": "f2db424f0de4a09c155c15073e455750788adadf62ed08bc5c4325b3ef233965",
+    "anna_cramling/FeqY-gMr554": "5a4ecb727a3db7c72617c2d2a1c242e43fcd8b6492fca144958fd6867fcbfa93",
+    "anna_cramling/KcDWB0dvoGo": "0631ecc29f115f8c79eb9a9c6757daa123489760eab14df83d675bbbdc4d2a2b",
+    "anna_cramling/TxydJAGxiJw": "d55c171f0b32358775788ef4b5e720619c5ee0b3b2b6e1da1eac84864cd7acc6",
+    "anna_cramling/ZUwbplyF-B8": "1d0f4306897ddba798fe66b79505e74bb4ba363c610649a8e440c3275074ce81",
+    "anna_cramling/alDDAMIVK0A": "ddd2c6569e54eee2562899cf93d1927eb90f966ad66c3bea902415a8e67e903f",
+    "anna_cramling/d0a0ElqvF1c": "fbcd5a0b2ceb9de2a29de65645e0825dae7bb0761e08ca0620d471e48c06149a",
+    "anna_cramling/k0uNoCI2Wqk": "88b3734d49f47363c9bf9e94a3924ca53f5e61e374b4e79a7fe51129ebcf6951",
+    "anna_cramling/oEAiFvA7iQY": "57decebacf21e923aa463e4fd0ae393eb017ac116987da90fab03b5abb93f6da",
+    "anna_cramling/t1myUy291y8": "abb85232663c2627c6c98f12df93d3a275fba51298f129cc6e8c842f38900717",
+    "anna_cramling/wLqHUfEsF2c": "f05502e91c461733f5b66caf442863c39f75274c2fa27c3fa0ee8a7a626a5e95",
+    "anna_cramling/ylTwWUMQ6z4": "e124faa0b1b6b4dd7cd4531ab7619458693c590a9aadb8f204724115616bf0aa",
+    "charlotte_chess/3iPCwuiXqKs": "0c0b1dbf625433e4db241c434002e7cf01082785128ea066eea6fd10b56c9389",
+    "charlotte_chess/A2sT800xOgU": "fab965bb669cee4a51b8aae16cf416195979f587a50bedcfcac138ceb8d2c019",
+    "charlotte_chess/oq9-HYuxnFI": "aa32bd504e7b2e513b1ac7ff8000efec0bc904b74d80d642462d9cb6022ed22c",
+    "chessbase_india/-QhTqnMztPc": "13bdacf6409e7ddf68f07812709b4018828f276e676ef87c15d35206f2b763e9",
+    "chessbase_india/2h7U916gmOU": "4de99a8d6a898719503d5a1142924e608df495db00d8db4d15141466baf3e3fd",
+    "chessbase_india/41_YW7hUFLo": "7249b323ee14b071c3554836386419e15655c4dec3aa8c31ea62fef5c698afa8",
+    "chessbase_india/5KGDlFOCceU": "a36a926577ac26dadfd5d892591191671266498d9d0642d8fb2dd7ecc5286fef",
+    "chessbase_india/77JN745yKVg": "5311b43162fc2910904ec7bcf76eb46b0b002ff7da0b5562d6063a7627a7553e",
+    "chessbase_india/C2YSzmOdjqs": "b46fa20dae6cbf659c0ee529e6aa93482482d9554366fdffb88dc862ea62a541",
+    "chessbase_india/CHw4gAOTSHg": "c2b6bda78edf30ac0fb0e68f00136ffec2ff0d37f73aea49954fd7acb7cfa4bd",
+    "chessbase_india/CjBy9sQbsZc": "478634ff7559f64a4d4bca5177b40a3dcaea5e9bb500cfceb6bf6d7904fac22f",
+    "chessbase_india/NA_E3YfRV5Q": "25cebbe59ae81b356ce920fe6e9fc9dabc834a2a4508bf1e55060f84086a11ca",
+    "chessbase_india/NMwRNE4bhWs": "eacc71834fa682c1002ffcdf8dfcd7ab90a0c52d318139d692916a61437c6760",
+    "chessbase_india/RuR92URyS1A": "b61ebcea159e1a0144d0ea6b593f3ceb3f3ca3ed14d007e228abf1a273d733da",
+    "chessbase_india/c2xUfXlucxk": "e68a85d745ea6d7e5d5bdcbb513cd060cb99780e1db0c6284c6e9570e271ba29",
+    "chessbase_india/dDAeiIMYUac": "fab94e886414ca08da76df8652fd9dcd7801c8d00ceaae8bc7057a261a1d4fce",
+    "chessbase_india/pLLk5QjIo7Q": "3ab80131ffa692016e5e71c3c4932dce53c148b8ee476780a08e569ea6a6448f",
+    "chessbase_india/q3pE_J8b018": "bd0c37083b9d45edb6700ce8c1d52f79ebc8e1cdd84b422f31cce1178c2215ac",
+    "chessbase_india/qL9mR8mnxfI": "941f89c456958ea2dce5c3a26277a01c5f6cdb322f845bbd26d4a2bd9352d225",
+    "chessbase_india/uxmf2XQ50Po": "c31f83710dc17af378d0cee777539d6ac232701dbcc36de7ba5c9a259d030a11",
+    "chessbase_india/w2OGPg4C6Xg": "aef93bbd69d24af11684bbeb00537215ab73fc0a4e21082a1f2d89a3edcf0fb7",
+    "chessbase_india/wvZoE3gXuuU": "4b6fbe4f8694a1449dd925ea3523b05b0fbe990674529ab81a62bd3dc6bd752f",
+    "chessbase_india/x1sv0Sax2j0": "5148c0c76c9abe38dfba96393eb5b6f86215a3a8150c54f23da88c27851066a0",
+    "chessbase_india/xzrjbzQVvsI": "99a04109ffeb3efed2fc4ac29b75c5b337e422c4d33dbb9ea2f9abf8579f3b4e",
+    "madd_chess_club/YNNi6_vsSZY": "07c4cbe8c36b274312d7779c8a420b0f85bcd37e0f461e5f9088b5b2e31d08b1"
+  },
+  "record": {
+    "overall": {
+      "games": 97,
+      "plies": 8161,
+      "perfect_games": 82,
+      "perfect_rate": 0.845360824742268,
+      "correct_before_first_mistake": 7356,
+      "correct_prefix_rate": 0.9013601274353633,
+      "corrections": 285,
+      "corrections_per_game": 2.9381443298969074,
+      "capped_corrections": 101
+    },
+    "per_channel": {
+      "anna_cramling": {
+        "games": 17,
+        "plies": 1229,
+        "perfect_games": 14,
+        "perfect_rate": 0.8235294117647058,
+        "correct_before_first_mistake": 1021,
+        "correct_prefix_rate": 0.8307567127746135,
+        "corrections": 130,
+        "corrections_per_game": 7.647058823529412,
+        "capped_corrections": 30
+      },
+      "charlotte_chess": {
+        "games": 3,
+        "plies": 209,
+        "perfect_games": 2,
+        "perfect_rate": 0.6666666666666666,
+        "correct_before_first_mistake": 172,
+        "correct_prefix_rate": 0.8229665071770335,
+        "corrections": 9,
+        "corrections_per_game": 3.0,
+        "capped_corrections": 9
+      },
+      "chessbase_india": {
+        "games": 21,
+        "plies": 1722,
+        "perfect_games": 18,
+        "perfect_rate": 0.8571428571428571,
+        "correct_before_first_mistake": 1582,
+        "correct_prefix_rate": 0.9186991869918699,
+        "corrections": 111,
+        "corrections_per_game": 5.285714285714286,
+        "capped_corrections": 27
+      },
+      "chessflow": {
+        "games": 13,
+        "plies": 1315,
+        "perfect_games": 7,
+        "perfect_rate": 0.5384615384615384,
+        "correct_before_first_mistake": 1099,
+        "correct_prefix_rate": 0.8357414448669201,
+        "corrections": 25,
+        "corrections_per_game": 1.9230769230769231,
+        "capped_corrections": 25
+      },
+      "madd_chess_club": {
+        "games": 1,
+        "plies": 190,
+        "perfect_games": 0,
+        "perfect_rate": 0.0,
+        "correct_before_first_mistake": 12,
+        "correct_prefix_rate": 0.06315789473684211,
+        "corrections": 9,
+        "corrections_per_game": 9.0,
+        "capped_corrections": 9
+      },
+      "yunker": {
+        "games": 42,
+        "plies": 3496,
+        "perfect_games": 41,
+        "perfect_rate": 0.9761904761904762,
+        "correct_before_first_mistake": 3470,
+        "correct_prefix_rate": 0.9925629290617849,
+        "corrections": 1,
+        "corrections_per_game": 0.023809523809523808,
+        "capped_corrections": 1
+      }
+    },
+    "misread": {
+      "frames": 122125,
+      "misread_squares": 61276,
+      "per_frame": 0.5017482088024565,
+      "per_channel": {
+        "anna_cramling": {
+          "frames": 22979,
+          "misread": 28162,
+          "per_frame": 1.2255537664824405
+        },
+        "charlotte_chess": {
+          "frames": 2488,
+          "misread": 345,
+          "per_frame": 0.13866559485530547
+        },
+        "chessbase_india": {
+          "frames": 19560,
+          "misread": 8844,
+          "per_frame": 0.4521472392638037
+        },
+        "chessflow": {
+          "frames": 18230,
+          "misread": 9837,
+          "per_frame": 0.5396050466264399
+        },
+        "madd_chess_club": {
+          "frames": 2824,
+          "misread": 1675,
+          "per_frame": 0.5931303116147308
+        },
+        "yunker": {
+          "frames": 56044,
+          "misread": 12413,
+          "per_frame": 0.2214866890300478
+        }
+      },
+      "per_game": {
+        "yunker/1cglIHK5S-8": {
+          "frames": 2497,
+          "misread": 412
+        },
+        "yunker/31vIcoMCom4": {
+          "frames": 1206,
+          "misread": 7
+        },
+        "yunker/3G7sWOB-OU8": {
+          "frames": 1161,
+          "misread": 481
+        },
+        "yunker/3k-bSLdy7-8": {
+          "frames": 2305,
+          "misread": 104
+        },
+        "yunker/4zAdsiiIzDg": {
+          "frames": 900,
+          "misread": 491
+        },
+        "yunker/5B889oluZo8": {
+          "frames": 1214,
+          "misread": 104
+        },
+        "yunker/7-adJ86f1PA": {
+          "frames": 1376,
+          "misread": 44
+        },
+        "yunker/DRE86n82nHA": {
+          "frames": 1356,
+          "misread": 36
+        },
+        "yunker/FjRJe4zhyXc": {
+          "frames": 1129,
+          "misread": 782
+        },
+        "yunker/GpY6PoMvl8w": {
+          "frames": 1272,
+          "misread": 248
+        },
+        "yunker/HEWEqTf25jM": {
+          "frames": 1331,
+          "misread": 204
+        },
+        "yunker/JmwTWzGfF6s": {
+          "frames": 1283,
+          "misread": 178
+        },
+        "yunker/LEYxdEWJXCg": {
+          "frames": 880,
+          "misread": 842
+        },
+        "yunker/Ld1d_gt-dLY": {
+          "frames": 2481,
+          "misread": 52
+        },
+        "yunker/OcPPWH0anEQ_game_1": {
+          "frames": 1332,
+          "misread": 325
+        },
+        "yunker/OcPPWH0anEQ_game_2": {
+          "frames": 1174,
+          "misread": 719
+        },
+        "yunker/Y4-6LDjT7VA": {
+          "frames": 768,
+          "misread": 56
+        },
+        "yunker/a1yWVHJAB3s": {
+          "frames": 1384,
+          "misread": 318
+        },
+        "yunker/aWYRbxWQ-Xk": {
+          "frames": 1388,
+          "misread": 332
+        },
+        "yunker/dL6QSkAFqM4": {
+          "frames": 1166,
+          "misread": 112
+        },
+        "yunker/e9vj3dWt88c": {
+          "frames": 1411,
+          "misread": 323
+        },
+        "yunker/gaol8FNzUgs": {
+          "frames": 1143,
+          "misread": 8
+        },
+        "yunker/gh31rtl846Q": {
+          "frames": 724,
+          "misread": 229
+        },
+        "yunker/i4P-sHzoidw": {
+          "frames": 1557,
+          "misread": 145
+        },
+        "yunker/jLVldBkODPY": {
+          "frames": 1025,
+          "misread": 438
+        },
+        "yunker/jirreI-B5T0": {
+          "frames": 1331,
+          "misread": 156
+        },
+        "yunker/kVsxd8pfKYs": {
+          "frames": 1390,
+          "misread": 143
+        },
+        "yunker/kXIIaqagXY0": {
+          "frames": 1346,
+          "misread": 313
+        },
+        "yunker/nP3Coyk8Puc": {
+          "frames": 1089,
+          "misread": 243
+        },
+        "yunker/piryzKpVkYA": {
+          "frames": 684,
+          "misread": 127
+        },
+        "yunker/qVXO6MSyufE_game_1": {
+          "frames": 1234,
+          "misread": 205
+        },
+        "yunker/qVXO6MSyufE_game_2": {
+          "frames": 1045,
+          "misread": 137
+        },
+        "yunker/qYtnxXp53f8": {
+          "frames": 2145,
+          "misread": 773
+        },
+        "yunker/sDjVf9kMpaY": {
+          "frames": 1343,
+          "misread": 296
+        },
+        "yunker/t-umyzH-FwM": {
+          "frames": 2407,
+          "misread": 1336
+        },
+        "yunker/u9b9H06ONTU": {
+          "frames": 1227,
+          "misread": 402
+        },
+        "yunker/uFcrlw0z4us": {
+          "frames": 1174,
+          "misread": 385
+        },
+        "yunker/ueBm5J4hVBs": {
+          "frames": 859,
+          "misread": 121
+        },
+        "yunker/uxTiSifg3eY": {
+          "frames": 1361,
+          "misread": 320
+        },
+        "yunker/vngTeLz1tO0": {
+          "frames": 1340,
+          "misread": 195
+        },
+        "yunker/wD345B4ycww": {
+          "frames": 1317,
+          "misread": 108
+        },
+        "yunker/woFFzNqdzI8": {
+          "frames": 1289,
+          "misread": 163
+        },
+        "chessflow/0xzAaG05DJQ": {
+          "frames": 1401,
+          "misread": 1034
+        },
+        "chessflow/4HtHxAO3UiQ": {
+          "frames": 1497,
+          "misread": 226
+        },
+        "chessflow/8FWMj6N8mWk": {
+          "frames": 1385,
+          "misread": 421
+        },
+        "chessflow/G7jwwXn5dWE": {
+          "frames": 1990,
+          "misread": 364
+        },
+        "chessflow/H_u5D0wdvz0": {
+          "frames": 1268,
+          "misread": 2920
+        },
+        "chessflow/IPJhfJwJzcQ": {
+          "frames": 1052,
+          "misread": 715
+        },
+        "chessflow/ZOM5uucCoi0": {
+          "frames": 1504,
+          "misread": 10
+        },
+        "chessflow/ZhDyE87HTPU": {
+          "frames": 1329,
+          "misread": 1381
+        },
+        "chessflow/l9ZMT-4A-c0": {
+          "frames": 1373,
+          "misread": 258
+        },
+        "chessflow/mPaM5LLaRdY": {
+          "frames": 1452,
+          "misread": 82
+        },
+        "chessflow/nKdENJD15-U": {
+          "frames": 1149,
+          "misread": 348
+        },
+        "chessflow/truSodSro-Q": {
+          "frames": 1439,
+          "misread": 1673
+        },
+        "chessflow/vU8NGK1NTdk": {
+          "frames": 1391,
+          "misread": 405
+        },
+        "anna_cramling/0PwNYxcidao": {
+          "frames": 1068,
+          "misread": 476
+        },
+        "anna_cramling/3dsLvQaEF2c": {
+          "frames": 1141,
+          "misread": 1522
+        },
+        "anna_cramling/3zqq3TxymPY": {
+          "frames": 2848,
+          "misread": 2427
+        },
+        "anna_cramling/8NXHlrYqZ_M": {
+          "frames": 710,
+          "misread": 1978
+        },
+        "anna_cramling/AZOXgjy9Uec": {
+          "frames": 989,
+          "misread": 2035
+        },
+        "anna_cramling/CCOQQbeP50o": {
+          "frames": 2403,
+          "misread": 321
+        },
+        "anna_cramling/FeqY-gMr554": {
+          "frames": 854,
+          "misread": 402
+        },
+        "anna_cramling/KcDWB0dvoGo": {
+          "frames": 1358,
+          "misread": 513
+        },
+        "anna_cramling/TxydJAGxiJw": {
+          "frames": 831,
+          "misread": 172
+        },
+        "anna_cramling/ZUwbplyF-B8": {
+          "frames": 1145,
+          "misread": 84
+        },
+        "anna_cramling/alDDAMIVK0A": {
+          "frames": 3205,
+          "misread": 2679
+        },
+        "anna_cramling/d0a0ElqvF1c": {
+          "frames": 1252,
+          "misread": 130
+        },
+        "anna_cramling/k0uNoCI2Wqk": {
+          "frames": 362,
+          "misread": 2
+        },
+        "anna_cramling/oEAiFvA7iQY": {
+          "frames": 658,
+          "misread": 132
+        },
+        "anna_cramling/t1myUy291y8": {
+          "frames": 1922,
+          "misread": 501
+        },
+        "anna_cramling/wLqHUfEsF2c": {
+          "frames": 1029,
+          "misread": 13926
+        },
+        "anna_cramling/ylTwWUMQ6z4": {
+          "frames": 1204,
+          "misread": 862
+        },
+        "charlotte_chess/3iPCwuiXqKs": {
+          "frames": 1054,
+          "misread": 250
+        },
+        "charlotte_chess/A2sT800xOgU": {
+          "frames": 462,
+          "misread": 28
+        },
+        "charlotte_chess/oq9-HYuxnFI": {
+          "frames": 972,
+          "misread": 67
+        },
+        "chessbase_india/-QhTqnMztPc": {
+          "frames": 1739,
+          "misread": 466
+        },
+        "chessbase_india/2h7U916gmOU": {
+          "frames": 938,
+          "misread": 1434
+        },
+        "chessbase_india/41_YW7hUFLo": {
+          "frames": 1310,
+          "misread": 898
+        },
+        "chessbase_india/5KGDlFOCceU": {
+          "frames": 1689,
+          "misread": 1875
+        },
+        "chessbase_india/77JN745yKVg": {
+          "frames": 487,
+          "misread": 74
+        },
+        "chessbase_india/C2YSzmOdjqs": {
+          "frames": 541,
+          "misread": 179
+        },
+        "chessbase_india/CHw4gAOTSHg": {
+          "frames": 156,
+          "misread": 12
+        },
+        "chessbase_india/CjBy9sQbsZc": {
+          "frames": 1303,
+          "misread": 21
+        },
+        "chessbase_india/NA_E3YfRV5Q": {
+          "frames": 609,
+          "misread": 202
+        },
+        "chessbase_india/NMwRNE4bhWs": {
+          "frames": 678,
+          "misread": 63
+        },
+        "chessbase_india/RuR92URyS1A": {
+          "frames": 1316,
+          "misread": 809
+        },
+        "chessbase_india/c2xUfXlucxk": {
+          "frames": 489,
+          "misread": 182
+        },
+        "chessbase_india/dDAeiIMYUac": {
+          "frames": 1417,
+          "misread": 341
+        },
+        "chessbase_india/pLLk5QjIo7Q": {
+          "frames": 458,
+          "misread": 419
+        },
+        "chessbase_india/q3pE_J8b018": {
+          "frames": 791,
+          "misread": 236
+        },
+        "chessbase_india/qL9mR8mnxfI": {
+          "frames": 583,
+          "misread": 170
+        },
+        "chessbase_india/uxmf2XQ50Po": {
+          "frames": 1254,
+          "misread": 616
+        },
+        "chessbase_india/w2OGPg4C6Xg": {
+          "frames": 511,
+          "misread": 103
+        },
+        "chessbase_india/wvZoE3gXuuU": {
+          "frames": 1007,
+          "misread": 537
+        },
+        "chessbase_india/x1sv0Sax2j0": {
+          "frames": 931,
+          "misread": 52
+        },
+        "chessbase_india/xzrjbzQVvsI": {
+          "frames": 1353,
+          "misread": 155
+        },
+        "madd_chess_club/YNNi6_vsSZY": {
+          "frames": 2824,
+          "misread": 1675
+        }
+      }
+    },
+    "per_game": [
+      {
+        "channel": "yunker",
+        "game": "1cglIHK5S-8",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 65,
+        "correctPrefix": 65,
+        "editDistance": 0,
+        "afterEnd": 1
+      },
+      {
+        "channel": "yunker",
+        "game": "Y4-6LDjT7VA",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 37,
+        "correctPrefix": 37,
+        "editDistance": 0,
+        "afterEnd": 1
+      },
+      {
+        "channel": "yunker",
+        "game": "qYtnxXp53f8",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 110,
+        "correctPrefix": 110,
+        "editDistance": 0,
+        "afterEnd": 1
+      },
+      {
+        "channel": "chessflow",
+        "game": "ZOM5uucCoi0",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 118,
+        "correctPrefix": 118,
+        "editDistance": 0,
+        "afterEnd": 1
+      },
+      {
+        "channel": "anna_cramling",
+        "game": "ZUwbplyF-B8",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 70,
+        "correctPrefix": 70,
+        "editDistance": 0,
+        "afterEnd": 1
+      },
+      {
+        "channel": "chessbase_india",
+        "game": "C2YSzmOdjqs",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 45,
+        "correctPrefix": 45,
+        "editDistance": 0,
+        "afterEnd": 0
+      },
+      {
+        "channel": "madd_chess_club",
+        "game": "YNNi6_vsSZY",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 190,
+        "correctPrefix": 12,
+        "editDistance": 9,
+        "afterEnd": 0
+      },
+      {
+        "channel": "yunker",
+        "game": "31vIcoMCom4",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 66,
+        "correctPrefix": 66,
+        "editDistance": 0,
+        "afterEnd": 0
+      },
+      {
+        "channel": "yunker",
+        "game": "a1yWVHJAB3s",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 74,
+        "correctPrefix": 74,
+        "editDistance": 0,
+        "afterEnd": 1
+      },
+      {
+        "channel": "yunker",
+        "game": "sDjVf9kMpaY",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 85,
+        "correctPrefix": 85,
+        "editDistance": 0,
+        "afterEnd": 0
+      },
+      {
+        "channel": "chessflow",
+        "game": "ZhDyE87HTPU",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 106,
+        "correctPrefix": 97,
+        "editDistance": 3,
+        "afterEnd": 10
+      },
+      {
+        "channel": "anna_cramling",
+        "game": "alDDAMIVK0A",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 64,
+        "correctPrefix": 64,
+        "editDistance": 0,
+        "afterEnd": 1
+      },
+      {
+        "channel": "chessbase_india",
+        "game": "CHw4gAOTSHg",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 40,
+        "correctPrefix": 40,
+        "editDistance": 0,
+        "afterEnd": 0
+      },
+      {
+        "channel": "yunker",
+        "game": "3G7sWOB-OU8",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 91,
+        "correctPrefix": 91,
+        "editDistance": 0,
+        "afterEnd": 0
+      },
+      {
+        "channel": "yunker",
+        "game": "aWYRbxWQ-Xk",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 99,
+        "correctPrefix": 99,
+        "editDistance": 0,
+        "afterEnd": 0
+      },
+      {
+        "channel": "yunker",
+        "game": "t-umyzH-FwM",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 111,
+        "correctPrefix": 111,
+        "editDistance": 0,
+        "afterEnd": 1
+      },
+      {
+        "channel": "chessflow",
+        "game": "l9ZMT-4A-c0",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 121,
+        "correctPrefix": 121,
+        "editDistance": 0,
+        "afterEnd": 1
+      },
+      {
+        "channel": "anna_cramling",
+        "game": "d0a0ElqvF1c",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 65,
+        "correctPrefix": 65,
+        "editDistance": 0,
+        "afterEnd": 1
+      },
+      {
+        "channel": "chessbase_india",
+        "game": "CjBy9sQbsZc",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 82,
+        "correctPrefix": 82,
+        "editDistance": 0,
+        "afterEnd": 1
+      },
+      {
+        "channel": "yunker",
+        "game": "3k-bSLdy7-8",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 190,
+        "correctPrefix": 190,
+        "editDistance": 0,
+        "afterEnd": 1
+      },
+      {
+        "channel": "yunker",
+        "game": "dL6QSkAFqM4",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 96,
+        "correctPrefix": 96,
+        "editDistance": 0,
+        "afterEnd": 0
+      },
+      {
+        "channel": "yunker",
+        "game": "u9b9H06ONTU",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 78,
+        "correctPrefix": 52,
+        "editDistance": 1,
+        "afterEnd": 0
+      },
+      {
+        "channel": "chessflow",
+        "game": "mPaM5LLaRdY",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 79,
+        "correctPrefix": 79,
+        "editDistance": 0,
+        "afterEnd": 1
+      },
+      {
+        "channel": "anna_cramling",
+        "game": "k0uNoCI2Wqk",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 33,
+        "correctPrefix": 33,
+        "editDistance": 0,
+        "afterEnd": 1
+      },
+      {
+        "channel": "chessbase_india",
+        "game": "NA_E3YfRV5Q",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 89,
+        "correctPrefix": 89,
+        "editDistance": 0,
+        "afterEnd": 0
+      },
+      {
+        "channel": "yunker",
+        "game": "4zAdsiiIzDg",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 75,
+        "correctPrefix": 75,
+        "editDistance": 0,
+        "afterEnd": 0
+      },
+      {
+        "channel": "yunker",
+        "game": "e9vj3dWt88c",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 54,
+        "correctPrefix": 54,
+        "editDistance": 0,
+        "afterEnd": 1
+      },
+      {
+        "channel": "yunker",
+        "game": "uFcrlw0z4us",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 118,
+        "correctPrefix": 118,
+        "editDistance": 0,
+        "afterEnd": 1
+      },
+      {
+        "channel": "chessflow",
+        "game": "nKdENJD15-U",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 116,
+        "correctPrefix": 115,
+        "editDistance": 1,
+        "afterEnd": 11
+      },
+      {
+        "channel": "anna_cramling",
+        "game": "oEAiFvA7iQY",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 53,
+        "correctPrefix": 53,
+        "editDistance": 0,
+        "afterEnd": 1
+      },
+      {
+        "channel": "chessbase_india",
+        "game": "NMwRNE4bhWs",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 83,
+        "correctPrefix": 83,
+        "editDistance": 0,
+        "afterEnd": 1
+      },
+      {
+        "channel": "yunker",
+        "game": "5B889oluZo8",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 89,
+        "correctPrefix": 89,
+        "editDistance": 0,
+        "afterEnd": 1
+      },
+      {
+        "channel": "yunker",
+        "game": "gaol8FNzUgs",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 32,
+        "correctPrefix": 32,
+        "editDistance": 0,
+        "afterEnd": 1
+      },
+      {
+        "channel": "yunker",
+        "game": "ueBm5J4hVBs",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 110,
+        "correctPrefix": 110,
+        "editDistance": 0,
+        "afterEnd": 0
+      },
+      {
+        "channel": "chessflow",
+        "game": "truSodSro-Q",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 81,
+        "correctPrefix": 29,
+        "editDistance": 5,
+        "afterEnd": 8
+      },
+      {
+        "channel": "anna_cramling",
+        "game": "t1myUy291y8",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 129,
+        "correctPrefix": 129,
+        "editDistance": 0,
+        "afterEnd": 1
+      },
+      {
+        "channel": "chessbase_india",
+        "game": "RuR92URyS1A",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 74,
+        "correctPrefix": 74,
+        "editDistance": 0,
+        "afterEnd": 1
+      },
+      {
+        "channel": "yunker",
+        "game": "7-adJ86f1PA",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 74,
+        "correctPrefix": 74,
+        "editDistance": 0,
+        "afterEnd": 1
+      },
+      {
+        "channel": "yunker",
+        "game": "gh31rtl846Q",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 54,
+        "correctPrefix": 54,
+        "editDistance": 0,
+        "afterEnd": 0
+      },
+      {
+        "channel": "yunker",
+        "game": "uxTiSifg3eY",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 79,
+        "correctPrefix": 79,
+        "editDistance": 0,
+        "afterEnd": 0
+      },
+      {
+        "channel": "chessflow",
+        "game": "vU8NGK1NTdk",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 96,
+        "correctPrefix": 96,
+        "editDistance": 0,
+        "afterEnd": 1
+      },
+      {
+        "channel": "anna_cramling",
+        "game": "wLqHUfEsF2c",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 72,
+        "correctPrefix": 0,
+        "editDistance": 74,
+        "afterEnd": 14
+      },
+      {
+        "channel": "chessbase_india",
+        "game": "c2xUfXlucxk",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 114,
+        "correctPrefix": 114,
+        "editDistance": 0,
+        "afterEnd": 1
+      },
+      {
+        "channel": "yunker",
+        "game": "DRE86n82nHA",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 67,
+        "correctPrefix": 67,
+        "editDistance": 0,
+        "afterEnd": 1
+      },
+      {
+        "channel": "yunker",
+        "game": "i4P-sHzoidw",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 55,
+        "correctPrefix": 55,
+        "editDistance": 0,
+        "afterEnd": 0
+      },
+      {
+        "channel": "yunker",
+        "game": "vngTeLz1tO0",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 97,
+        "correctPrefix": 97,
+        "editDistance": 0,
+        "afterEnd": 0
+      },
+      {
+        "channel": "anna_cramling",
+        "game": "0PwNYxcidao",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 104,
+        "correctPrefix": 104,
+        "editDistance": 0,
+        "afterEnd": 1
+      },
+      {
+        "channel": "anna_cramling",
+        "game": "ylTwWUMQ6z4",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 67,
+        "correctPrefix": 67,
+        "editDistance": 0,
+        "afterEnd": 0
+      },
+      {
+        "channel": "chessbase_india",
+        "game": "dDAeiIMYUac",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 135,
+        "correctPrefix": 135,
+        "editDistance": 0,
+        "afterEnd": 1
+      },
+      {
+        "channel": "yunker",
+        "game": "FjRJe4zhyXc",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 85,
+        "correctPrefix": 85,
+        "editDistance": 0,
+        "afterEnd": 0
+      },
+      {
+        "channel": "yunker",
+        "game": "jLVldBkODPY",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 57,
+        "correctPrefix": 57,
+        "editDistance": 0,
+        "afterEnd": 0
+      },
+      {
+        "channel": "yunker",
+        "game": "wD345B4ycww",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 69,
+        "correctPrefix": 69,
+        "editDistance": 0,
+        "afterEnd": 1
+      },
+      {
+        "channel": "anna_cramling",
+        "game": "3dsLvQaEF2c",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 91,
+        "correctPrefix": 91,
+        "editDistance": 0,
+        "afterEnd": 1
+      },
+      {
+        "channel": "charlotte_chess",
+        "game": "3iPCwuiXqKs",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 84,
+        "correctPrefix": 47,
+        "editDistance": 9,
+        "afterEnd": 2
+      },
+      {
+        "channel": "chessbase_india",
+        "game": "pLLk5QjIo7Q",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 21,
+        "correctPrefix": 12,
+        "editDistance": 7,
+        "afterEnd": 81
+      },
+      {
+        "channel": "yunker",
+        "game": "GpY6PoMvl8w",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 63,
+        "correctPrefix": 63,
+        "editDistance": 0,
+        "afterEnd": 1
+      },
+      {
+        "channel": "yunker",
+        "game": "jirreI-B5T0",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 87,
+        "correctPrefix": 87,
+        "editDistance": 0,
+        "afterEnd": 0
+      },
+      {
+        "channel": "yunker",
+        "game": "woFFzNqdzI8",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 69,
+        "correctPrefix": 69,
+        "editDistance": 0,
+        "afterEnd": 1
+      },
+      {
+        "channel": "anna_cramling",
+        "game": "3zqq3TxymPY",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 75,
+        "correctPrefix": 75,
+        "editDistance": 0,
+        "afterEnd": 1
+      },
+      {
+        "channel": "charlotte_chess",
+        "game": "A2sT800xOgU",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 58,
+        "correctPrefix": 58,
+        "editDistance": 0,
+        "afterEnd": 1
+      },
+      {
+        "channel": "chessbase_india",
+        "game": "q3pE_J8b018",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 59,
+        "correctPrefix": 38,
+        "editDistance": 18,
+        "afterEnd": 42
+      },
+      {
+        "channel": "yunker",
+        "game": "HEWEqTf25jM",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 90,
+        "correctPrefix": 90,
+        "editDistance": 0,
+        "afterEnd": 1
+      },
+      {
+        "channel": "yunker",
+        "game": "kVsxd8pfKYs",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 63,
+        "correctPrefix": 63,
+        "editDistance": 0,
+        "afterEnd": 1
+      },
+      {
+        "channel": "chessflow",
+        "game": "0xzAaG05DJQ",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 134,
+        "correctPrefix": 83,
+        "editDistance": 1,
+        "afterEnd": 0
+      },
+      {
+        "channel": "anna_cramling",
+        "game": "8NXHlrYqZ_M",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 59,
+        "correctPrefix": 12,
+        "editDistance": 17,
+        "afterEnd": 4
+      },
+      {
+        "channel": "charlotte_chess",
+        "game": "oq9-HYuxnFI",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 67,
+        "correctPrefix": 67,
+        "editDistance": 0,
+        "afterEnd": 1
+      },
+      {
+        "channel": "chessbase_india",
+        "game": "qL9mR8mnxfI",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 53,
+        "correctPrefix": 53,
+        "editDistance": 0,
+        "afterEnd": 0
+      },
+      {
+        "channel": "yunker",
+        "game": "JmwTWzGfF6s",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 94,
+        "correctPrefix": 94,
+        "editDistance": 0,
+        "afterEnd": 0
+      },
+      {
+        "channel": "yunker",
+        "game": "kXIIaqagXY0",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 98,
+        "correctPrefix": 98,
+        "editDistance": 0,
+        "afterEnd": 0
+      },
+      {
+        "channel": "chessflow",
+        "game": "4HtHxAO3UiQ",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 75,
+        "correctPrefix": 75,
+        "editDistance": 0,
+        "afterEnd": 1
+      },
+      {
+        "channel": "anna_cramling",
+        "game": "AZOXgjy9Uec",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 119,
+        "correctPrefix": 30,
+        "editDistance": 39,
+        "afterEnd": 10
+      },
+      {
+        "channel": "chessbase_india",
+        "game": "-QhTqnMztPc",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 77,
+        "correctPrefix": 77,
+        "editDistance": 0,
+        "afterEnd": 0
+      },
+      {
+        "channel": "chessbase_india",
+        "game": "uxmf2XQ50Po",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 102,
+        "correctPrefix": 102,
+        "editDistance": 0,
+        "afterEnd": 1
+      },
+      {
+        "channel": "yunker",
+        "game": "LEYxdEWJXCg",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 111,
+        "correctPrefix": 111,
+        "editDistance": 0,
+        "afterEnd": 1
+      },
+      {
+        "channel": "yunker",
+        "game": "nP3Coyk8Puc",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 80,
+        "correctPrefix": 80,
+        "editDistance": 0,
+        "afterEnd": 0
+      },
+      {
+        "channel": "chessflow",
+        "game": "8FWMj6N8mWk",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 69,
+        "correctPrefix": 64,
+        "editDistance": 5,
+        "afterEnd": 8
+      },
+      {
+        "channel": "anna_cramling",
+        "game": "CCOQQbeP50o",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 62,
+        "correctPrefix": 62,
+        "editDistance": 0,
+        "afterEnd": 1
+      },
+      {
+        "channel": "chessbase_india",
+        "game": "2h7U916gmOU",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 77,
+        "correctPrefix": 77,
+        "editDistance": 0,
+        "afterEnd": 0
+      },
+      {
+        "channel": "chessbase_india",
+        "game": "w2OGPg4C6Xg",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 84,
+        "correctPrefix": 84,
+        "editDistance": 0,
+        "afterEnd": 0
+      },
+      {
+        "channel": "yunker",
+        "game": "Ld1d_gt-dLY",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 74,
+        "correctPrefix": 74,
+        "editDistance": 0,
+        "afterEnd": 1
+      },
+      {
+        "channel": "yunker",
+        "game": "piryzKpVkYA",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 97,
+        "correctPrefix": 97,
+        "editDistance": 0,
+        "afterEnd": 1
+      },
+      {
+        "channel": "chessflow",
+        "game": "G7jwwXn5dWE",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 124,
+        "correctPrefix": 124,
+        "editDistance": 0,
+        "afterEnd": 0
+      },
+      {
+        "channel": "anna_cramling",
+        "game": "FeqY-gMr554",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 55,
+        "correctPrefix": 55,
+        "editDistance": 0,
+        "afterEnd": 1
+      },
+      {
+        "channel": "chessbase_india",
+        "game": "41_YW7hUFLo",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 96,
+        "correctPrefix": 96,
+        "editDistance": 0,
+        "afterEnd": 0
+      },
+      {
+        "channel": "chessbase_india",
+        "game": "wvZoE3gXuuU",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 59,
+        "correctPrefix": 59,
+        "editDistance": 0,
+        "afterEnd": 0
+      },
+      {
+        "channel": "yunker",
+        "game": "OcPPWH0anEQ_game_1",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 94,
+        "correctPrefix": 94,
+        "editDistance": 0,
+        "afterEnd": 0
+      },
+      {
+        "channel": "yunker",
+        "game": "qVXO6MSyufE_game_1",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 99,
+        "correctPrefix": 99,
+        "editDistance": 0,
+        "afterEnd": 0
+      },
+      {
+        "channel": "chessflow",
+        "game": "H_u5D0wdvz0",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 110,
+        "correctPrefix": 12,
+        "editDistance": 10,
+        "afterEnd": 0
+      },
+      {
+        "channel": "anna_cramling",
+        "game": "KcDWB0dvoGo",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 84,
+        "correctPrefix": 84,
+        "editDistance": 0,
+        "afterEnd": 1
+      },
+      {
+        "channel": "chessbase_india",
+        "game": "5KGDlFOCceU",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 223,
+        "correctPrefix": 113,
+        "editDistance": 86,
+        "afterEnd": 7
+      },
+      {
+        "channel": "chessbase_india",
+        "game": "x1sv0Sax2j0",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 74,
+        "correctPrefix": 74,
+        "editDistance": 0,
+        "afterEnd": 0
+      },
+      {
+        "channel": "yunker",
+        "game": "OcPPWH0anEQ_game_2",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 92,
+        "correctPrefix": 92,
+        "editDistance": 0,
+        "afterEnd": 1
+      },
+      {
+        "channel": "yunker",
+        "game": "qVXO6MSyufE_game_2",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 68,
+        "correctPrefix": 68,
+        "editDistance": 0,
+        "afterEnd": 0
+      },
+      {
+        "channel": "chessflow",
+        "game": "IPJhfJwJzcQ",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 86,
+        "correctPrefix": 86,
+        "editDistance": 0,
+        "afterEnd": 1
+      },
+      {
+        "channel": "anna_cramling",
+        "game": "TxydJAGxiJw",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 27,
+        "correctPrefix": 27,
+        "editDistance": 0,
+        "afterEnd": 1
+      },
+      {
+        "channel": "chessbase_india",
+        "game": "77JN745yKVg",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 64,
+        "correctPrefix": 64,
+        "editDistance": 0,
+        "afterEnd": 1
+      },
+      {
+        "channel": "chessbase_india",
+        "game": "xzrjbzQVvsI",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "plies": 71,
+        "correctPrefix": 71,
+        "editDistance": 0,
+        "afterEnd": 0
+      }
+    ]
+  },
+  "play": {
+    "overall": {
+      "game_sides": 194,
+      "user_plies": 3102,
+      "perfect_sides": 151,
+      "perfect_rate": 0.7783505154639175,
+      "right_moves": 3030,
+      "wrong_moves": 10,
+      "wrong_per_1k_moves": 3.223726627981947,
+      "unsent_moves": 72,
+      "unsent_rate": 0.02321083172147002,
+      "median_delay_s": 1.05
+    },
+    "per_channel": {
+      "anna_cramling": {
+        "game_sides": 34,
+        "user_plies": 490,
+        "perfect_sides": 25,
+        "perfect_rate": 0.7352941176470589,
+        "right_moves": 465,
+        "wrong_moves": 4,
+        "wrong_per_1k_moves": 8.16326530612245,
+        "unsent_moves": 25,
+        "unsent_rate": 0.05102040816326531,
+        "median_delay_s": 1.2
+      },
+      "charlotte_chess": {
+        "game_sides": 6,
+        "user_plies": 88,
+        "perfect_sides": 4,
+        "perfect_rate": 0.6666666666666666,
+        "right_moves": 86,
+        "wrong_moves": 1,
+        "wrong_per_1k_moves": 11.363636363636363,
+        "unsent_moves": 2,
+        "unsent_rate": 0.022727272727272728,
+        "median_delay_s": 1.075
+      },
+      "chessbase_india": {
+        "game_sides": 42,
+        "user_plies": 639,
+        "perfect_sides": 36,
+        "perfect_rate": 0.8571428571428571,
+        "right_moves": 630,
+        "wrong_moves": 4,
+        "wrong_per_1k_moves": 6.259780907668231,
+        "unsent_moves": 9,
+        "unsent_rate": 0.014084507042253521,
+        "median_delay_s": 0.85
+      },
+      "chessflow": {
+        "game_sides": 26,
+        "user_plies": 620,
+        "perfect_sides": 15,
+        "perfect_rate": 0.5769230769230769,
+        "right_moves": 603,
+        "wrong_moves": 1,
+        "wrong_per_1k_moves": 1.6129032258064515,
+        "unsent_moves": 17,
+        "unsent_rate": 0.027419354838709678,
+        "median_delay_s": 1.25
+      },
+      "madd_chess_club": {
+        "game_sides": 2,
+        "user_plies": 59,
+        "perfect_sides": 1,
+        "perfect_rate": 0.5,
+        "right_moves": 57,
+        "wrong_moves": 0,
+        "wrong_per_1k_moves": 0.0,
+        "unsent_moves": 2,
+        "unsent_rate": 0.03389830508474576,
+        "median_delay_s": 1.35
+      },
+      "yunker": {
+        "game_sides": 84,
+        "user_plies": 1206,
+        "perfect_sides": 70,
+        "perfect_rate": 0.8333333333333334,
+        "right_moves": 1189,
+        "wrong_moves": 0,
+        "wrong_per_1k_moves": 0.0,
+        "unsent_moves": 17,
+        "unsent_rate": 0.014096185737976783,
+        "median_delay_s": 1
+      }
+    },
+    "per_side": [
+      {
+        "channel": "yunker",
+        "game": "1cglIHK5S-8",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 19,
+        "rightMoves": 19,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "yunker",
+        "game": "1cglIHK5S-8",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 17,
+        "rightMoves": 17,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "yunker",
+        "game": "Y4-6LDjT7VA",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 11,
+        "rightMoves": 11,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "yunker",
+        "game": "Y4-6LDjT7VA",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 4,
+        "rightMoves": 4,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "yunker",
+        "game": "qYtnxXp53f8",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 22,
+        "rightMoves": 22,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "yunker",
+        "game": "qYtnxXp53f8",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 27,
+        "rightMoves": 27,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "chessflow",
+        "game": "ZOM5uucCoi0",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 20,
+        "rightMoves": 20,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "chessflow",
+        "game": "ZOM5uucCoi0",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 21,
+        "rightMoves": 20,
+        "wrongMoves": 0,
+        "unsentMoves": 1,
+        "perfect": false
+      },
+      {
+        "channel": "anna_cramling",
+        "game": "ZUwbplyF-B8",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 10,
+        "rightMoves": 10,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "anna_cramling",
+        "game": "ZUwbplyF-B8",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 13,
+        "rightMoves": 13,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "chessbase_india",
+        "game": "C2YSzmOdjqs",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 5,
+        "rightMoves": 5,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "chessbase_india",
+        "game": "C2YSzmOdjqs",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 12,
+        "rightMoves": 12,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "madd_chess_club",
+        "game": "YNNi6_vsSZY",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 27,
+        "rightMoves": 25,
+        "wrongMoves": 0,
+        "unsentMoves": 2,
+        "perfect": false
+      },
+      {
+        "channel": "madd_chess_club",
+        "game": "YNNi6_vsSZY",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 32,
+        "rightMoves": 32,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "yunker",
+        "game": "31vIcoMCom4",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 15,
+        "rightMoves": 15,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "yunker",
+        "game": "31vIcoMCom4",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 16,
+        "rightMoves": 15,
+        "wrongMoves": 0,
+        "unsentMoves": 1,
+        "perfect": false
+      },
+      {
+        "channel": "yunker",
+        "game": "a1yWVHJAB3s",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 12,
+        "rightMoves": 12,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "yunker",
+        "game": "a1yWVHJAB3s",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 11,
+        "rightMoves": 11,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "yunker",
+        "game": "sDjVf9kMpaY",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 19,
+        "rightMoves": 19,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "yunker",
+        "game": "sDjVf9kMpaY",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 13,
+        "rightMoves": 13,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "chessflow",
+        "game": "ZhDyE87HTPU",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 36,
+        "rightMoves": 35,
+        "wrongMoves": 0,
+        "unsentMoves": 1,
+        "perfect": false
+      },
+      {
+        "channel": "chessflow",
+        "game": "ZhDyE87HTPU",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 27,
+        "rightMoves": 26,
+        "wrongMoves": 0,
+        "unsentMoves": 1,
+        "perfect": false
+      },
+      {
+        "channel": "anna_cramling",
+        "game": "alDDAMIVK0A",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 29,
+        "rightMoves": 28,
+        "wrongMoves": 0,
+        "unsentMoves": 1,
+        "perfect": false
+      },
+      {
+        "channel": "anna_cramling",
+        "game": "alDDAMIVK0A",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 22,
+        "rightMoves": 22,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "chessbase_india",
+        "game": "CHw4gAOTSHg",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 5,
+        "rightMoves": 5,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "chessbase_india",
+        "game": "CHw4gAOTSHg",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 3,
+        "rightMoves": 3,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "yunker",
+        "game": "3G7sWOB-OU8",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 20,
+        "rightMoves": 20,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "yunker",
+        "game": "3G7sWOB-OU8",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 16,
+        "rightMoves": 16,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "yunker",
+        "game": "aWYRbxWQ-Xk",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 15,
+        "rightMoves": 14,
+        "wrongMoves": 0,
+        "unsentMoves": 1,
+        "perfect": false
+      },
+      {
+        "channel": "yunker",
+        "game": "aWYRbxWQ-Xk",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 16,
+        "rightMoves": 16,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "yunker",
+        "game": "t-umyzH-FwM",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 26,
+        "rightMoves": 26,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "yunker",
+        "game": "t-umyzH-FwM",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 26,
+        "rightMoves": 24,
+        "wrongMoves": 0,
+        "unsentMoves": 2,
+        "perfect": false
+      },
+      {
+        "channel": "chessflow",
+        "game": "l9ZMT-4A-c0",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 19,
+        "rightMoves": 19,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "chessflow",
+        "game": "l9ZMT-4A-c0",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 18,
+        "rightMoves": 18,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "anna_cramling",
+        "game": "d0a0ElqvF1c",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 17,
+        "rightMoves": 17,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "anna_cramling",
+        "game": "d0a0ElqvF1c",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 11,
+        "rightMoves": 11,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "chessbase_india",
+        "game": "CjBy9sQbsZc",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 15,
+        "rightMoves": 15,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "chessbase_india",
+        "game": "CjBy9sQbsZc",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 18,
+        "rightMoves": 18,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "yunker",
+        "game": "3k-bSLdy7-8",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 22,
+        "rightMoves": 22,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "yunker",
+        "game": "3k-bSLdy7-8",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 33,
+        "rightMoves": 33,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "yunker",
+        "game": "dL6QSkAFqM4",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 14,
+        "rightMoves": 14,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "yunker",
+        "game": "dL6QSkAFqM4",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 19,
+        "rightMoves": 19,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "yunker",
+        "game": "u9b9H06ONTU",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 16,
+        "rightMoves": 15,
+        "wrongMoves": 0,
+        "unsentMoves": 1,
+        "perfect": false
+      },
+      {
+        "channel": "yunker",
+        "game": "u9b9H06ONTU",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 14,
+        "rightMoves": 14,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "chessflow",
+        "game": "mPaM5LLaRdY",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 11,
+        "rightMoves": 11,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "chessflow",
+        "game": "mPaM5LLaRdY",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 19,
+        "rightMoves": 19,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "anna_cramling",
+        "game": "k0uNoCI2Wqk",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 4,
+        "rightMoves": 4,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "anna_cramling",
+        "game": "k0uNoCI2Wqk",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 4,
+        "rightMoves": 4,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "chessbase_india",
+        "game": "NA_E3YfRV5Q",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 22,
+        "rightMoves": 22,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "chessbase_india",
+        "game": "NA_E3YfRV5Q",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 12,
+        "rightMoves": 12,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "yunker",
+        "game": "4zAdsiiIzDg",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 11,
+        "rightMoves": 11,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "yunker",
+        "game": "4zAdsiiIzDg",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 8,
+        "rightMoves": 8,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "yunker",
+        "game": "e9vj3dWt88c",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 12,
+        "rightMoves": 12,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "yunker",
+        "game": "e9vj3dWt88c",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 10,
+        "rightMoves": 9,
+        "wrongMoves": 0,
+        "unsentMoves": 1,
+        "perfect": false
+      },
+      {
+        "channel": "yunker",
+        "game": "uFcrlw0z4us",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 15,
+        "rightMoves": 14,
+        "wrongMoves": 0,
+        "unsentMoves": 1,
+        "perfect": false
+      },
+      {
+        "channel": "yunker",
+        "game": "uFcrlw0z4us",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 17,
+        "rightMoves": 16,
+        "wrongMoves": 0,
+        "unsentMoves": 1,
+        "perfect": false
+      },
+      {
+        "channel": "chessflow",
+        "game": "nKdENJD15-U",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 31,
+        "rightMoves": 31,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "chessflow",
+        "game": "nKdENJD15-U",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 32,
+        "rightMoves": 31,
+        "wrongMoves": 0,
+        "unsentMoves": 1,
+        "perfect": false
+      },
+      {
+        "channel": "anna_cramling",
+        "game": "oEAiFvA7iQY",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 8,
+        "rightMoves": 8,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "anna_cramling",
+        "game": "oEAiFvA7iQY",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 13,
+        "rightMoves": 13,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "chessbase_india",
+        "game": "NMwRNE4bhWs",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 26,
+        "rightMoves": 26,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "chessbase_india",
+        "game": "NMwRNE4bhWs",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 12,
+        "rightMoves": 12,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "yunker",
+        "game": "5B889oluZo8",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 10,
+        "rightMoves": 10,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "yunker",
+        "game": "5B889oluZo8",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 12,
+        "rightMoves": 12,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "yunker",
+        "game": "gaol8FNzUgs",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 4,
+        "rightMoves": 4,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "yunker",
+        "game": "gaol8FNzUgs",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 4,
+        "rightMoves": 4,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "yunker",
+        "game": "ueBm5J4hVBs",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 9,
+        "rightMoves": 8,
+        "wrongMoves": 0,
+        "unsentMoves": 1,
+        "perfect": false
+      },
+      {
+        "channel": "yunker",
+        "game": "ueBm5J4hVBs",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 17,
+        "rightMoves": 17,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "chessflow",
+        "game": "truSodSro-Q",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 33,
+        "rightMoves": 31,
+        "wrongMoves": 0,
+        "unsentMoves": 2,
+        "perfect": false
+      },
+      {
+        "channel": "chessflow",
+        "game": "truSodSro-Q",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 32,
+        "rightMoves": 29,
+        "wrongMoves": 1,
+        "unsentMoves": 3,
+        "perfect": false
+      },
+      {
+        "channel": "anna_cramling",
+        "game": "t1myUy291y8",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 23,
+        "rightMoves": 22,
+        "wrongMoves": 0,
+        "unsentMoves": 1,
+        "perfect": false
+      },
+      {
+        "channel": "anna_cramling",
+        "game": "t1myUy291y8",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 19,
+        "rightMoves": 19,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "chessbase_india",
+        "game": "RuR92URyS1A",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 13,
+        "rightMoves": 13,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "chessbase_india",
+        "game": "RuR92URyS1A",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 17,
+        "rightMoves": 17,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "yunker",
+        "game": "7-adJ86f1PA",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 12,
+        "rightMoves": 12,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "yunker",
+        "game": "7-adJ86f1PA",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 13,
+        "rightMoves": 13,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "yunker",
+        "game": "gh31rtl846Q",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 4,
+        "rightMoves": 4,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "yunker",
+        "game": "gh31rtl846Q",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 20,
+        "rightMoves": 20,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "yunker",
+        "game": "uxTiSifg3eY",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 15,
+        "rightMoves": 15,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "yunker",
+        "game": "uxTiSifg3eY",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 17,
+        "rightMoves": 17,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "chessflow",
+        "game": "vU8NGK1NTdk",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 14,
+        "rightMoves": 14,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "chessflow",
+        "game": "vU8NGK1NTdk",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 16,
+        "rightMoves": 15,
+        "wrongMoves": 0,
+        "unsentMoves": 1,
+        "perfect": false
+      },
+      {
+        "channel": "anna_cramling",
+        "game": "wLqHUfEsF2c",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 9,
+        "rightMoves": 2,
+        "wrongMoves": 1,
+        "unsentMoves": 7,
+        "perfect": false
+      },
+      {
+        "channel": "anna_cramling",
+        "game": "wLqHUfEsF2c",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 16,
+        "rightMoves": 6,
+        "wrongMoves": 2,
+        "unsentMoves": 10,
+        "perfect": false
+      },
+      {
+        "channel": "chessbase_india",
+        "game": "c2xUfXlucxk",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 12,
+        "rightMoves": 12,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "chessbase_india",
+        "game": "c2xUfXlucxk",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 9,
+        "rightMoves": 9,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "yunker",
+        "game": "DRE86n82nHA",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 14,
+        "rightMoves": 14,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "yunker",
+        "game": "DRE86n82nHA",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 12,
+        "rightMoves": 12,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "yunker",
+        "game": "i4P-sHzoidw",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 16,
+        "rightMoves": 16,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "yunker",
+        "game": "i4P-sHzoidw",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 12,
+        "rightMoves": 12,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "yunker",
+        "game": "vngTeLz1tO0",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 20,
+        "rightMoves": 20,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "yunker",
+        "game": "vngTeLz1tO0",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 13,
+        "rightMoves": 13,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "anna_cramling",
+        "game": "0PwNYxcidao",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 19,
+        "rightMoves": 19,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "anna_cramling",
+        "game": "0PwNYxcidao",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 15,
+        "rightMoves": 15,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "anna_cramling",
+        "game": "ylTwWUMQ6z4",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 21,
+        "rightMoves": 21,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "anna_cramling",
+        "game": "ylTwWUMQ6z4",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 15,
+        "rightMoves": 14,
+        "wrongMoves": 0,
+        "unsentMoves": 1,
+        "perfect": false
+      },
+      {
+        "channel": "chessbase_india",
+        "game": "dDAeiIMYUac",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 11,
+        "rightMoves": 11,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "chessbase_india",
+        "game": "dDAeiIMYUac",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 12,
+        "rightMoves": 12,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "yunker",
+        "game": "FjRJe4zhyXc",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 16,
+        "rightMoves": 16,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "yunker",
+        "game": "FjRJe4zhyXc",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 12,
+        "rightMoves": 12,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "yunker",
+        "game": "jLVldBkODPY",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 9,
+        "rightMoves": 9,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "yunker",
+        "game": "jLVldBkODPY",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 10,
+        "rightMoves": 10,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "yunker",
+        "game": "wD345B4ycww",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 13,
+        "rightMoves": 13,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "yunker",
+        "game": "wD345B4ycww",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 11,
+        "rightMoves": 10,
+        "wrongMoves": 0,
+        "unsentMoves": 1,
+        "perfect": false
+      },
+      {
+        "channel": "anna_cramling",
+        "game": "3dsLvQaEF2c",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 16,
+        "rightMoves": 16,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "anna_cramling",
+        "game": "3dsLvQaEF2c",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 16,
+        "rightMoves": 16,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "charlotte_chess",
+        "game": "3iPCwuiXqKs",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 12,
+        "rightMoves": 11,
+        "wrongMoves": 0,
+        "unsentMoves": 1,
+        "perfect": false
+      },
+      {
+        "channel": "charlotte_chess",
+        "game": "3iPCwuiXqKs",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 18,
+        "rightMoves": 17,
+        "wrongMoves": 1,
+        "unsentMoves": 1,
+        "perfect": false
+      },
+      {
+        "channel": "chessbase_india",
+        "game": "pLLk5QjIo7Q",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 8,
+        "rightMoves": 6,
+        "wrongMoves": 3,
+        "unsentMoves": 2,
+        "perfect": false
+      },
+      {
+        "channel": "chessbase_india",
+        "game": "pLLk5QjIo7Q",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 7,
+        "rightMoves": 7,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "yunker",
+        "game": "GpY6PoMvl8w",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 16,
+        "rightMoves": 16,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "yunker",
+        "game": "GpY6PoMvl8w",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 14,
+        "rightMoves": 14,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "yunker",
+        "game": "jirreI-B5T0",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 15,
+        "rightMoves": 15,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "yunker",
+        "game": "jirreI-B5T0",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 13,
+        "rightMoves": 12,
+        "wrongMoves": 0,
+        "unsentMoves": 1,
+        "perfect": false
+      },
+      {
+        "channel": "yunker",
+        "game": "woFFzNqdzI8",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 15,
+        "rightMoves": 15,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "yunker",
+        "game": "woFFzNqdzI8",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 13,
+        "rightMoves": 13,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "anna_cramling",
+        "game": "3zqq3TxymPY",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 22,
+        "rightMoves": 22,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "anna_cramling",
+        "game": "3zqq3TxymPY",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 22,
+        "rightMoves": 22,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "charlotte_chess",
+        "game": "A2sT800xOgU",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 10,
+        "rightMoves": 10,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "charlotte_chess",
+        "game": "A2sT800xOgU",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 15,
+        "rightMoves": 15,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "chessbase_india",
+        "game": "q3pE_J8b018",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 10,
+        "rightMoves": 7,
+        "wrongMoves": 0,
+        "unsentMoves": 3,
+        "perfect": false
+      },
+      {
+        "channel": "chessbase_india",
+        "game": "q3pE_J8b018",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 7,
+        "rightMoves": 7,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "yunker",
+        "game": "HEWEqTf25jM",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 11,
+        "rightMoves": 11,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "yunker",
+        "game": "HEWEqTf25jM",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 18,
+        "rightMoves": 16,
+        "wrongMoves": 0,
+        "unsentMoves": 2,
+        "perfect": false
+      },
+      {
+        "channel": "yunker",
+        "game": "kVsxd8pfKYs",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 13,
+        "rightMoves": 13,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "yunker",
+        "game": "kVsxd8pfKYs",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 12,
+        "rightMoves": 12,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "chessflow",
+        "game": "0xzAaG05DJQ",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 40,
+        "rightMoves": 37,
+        "wrongMoves": 0,
+        "unsentMoves": 3,
+        "perfect": false
+      },
+      {
+        "channel": "chessflow",
+        "game": "0xzAaG05DJQ",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 23,
+        "rightMoves": 23,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "anna_cramling",
+        "game": "8NXHlrYqZ_M",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 12,
+        "rightMoves": 9,
+        "wrongMoves": 0,
+        "unsentMoves": 3,
+        "perfect": false
+      },
+      {
+        "channel": "anna_cramling",
+        "game": "8NXHlrYqZ_M",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 12,
+        "rightMoves": 12,
+        "wrongMoves": 1,
+        "unsentMoves": 0,
+        "perfect": false
+      },
+      {
+        "channel": "charlotte_chess",
+        "game": "oq9-HYuxnFI",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 19,
+        "rightMoves": 19,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "charlotte_chess",
+        "game": "oq9-HYuxnFI",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 14,
+        "rightMoves": 14,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "chessbase_india",
+        "game": "qL9mR8mnxfI",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 17,
+        "rightMoves": 17,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "chessbase_india",
+        "game": "qL9mR8mnxfI",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 11,
+        "rightMoves": 11,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "yunker",
+        "game": "JmwTWzGfF6s",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 18,
+        "rightMoves": 17,
+        "wrongMoves": 0,
+        "unsentMoves": 1,
+        "perfect": false
+      },
+      {
+        "channel": "yunker",
+        "game": "JmwTWzGfF6s",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 12,
+        "rightMoves": 12,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "yunker",
+        "game": "kXIIaqagXY0",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 16,
+        "rightMoves": 16,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "yunker",
+        "game": "kXIIaqagXY0",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 16,
+        "rightMoves": 16,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "chessflow",
+        "game": "4HtHxAO3UiQ",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 33,
+        "rightMoves": 33,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "chessflow",
+        "game": "4HtHxAO3UiQ",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 30,
+        "rightMoves": 30,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "anna_cramling",
+        "game": "AZOXgjy9Uec",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 16,
+        "rightMoves": 15,
+        "wrongMoves": 0,
+        "unsentMoves": 1,
+        "perfect": false
+      },
+      {
+        "channel": "anna_cramling",
+        "game": "AZOXgjy9Uec",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 13,
+        "rightMoves": 13,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "chessbase_india",
+        "game": "-QhTqnMztPc",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 29,
+        "rightMoves": 28,
+        "wrongMoves": 0,
+        "unsentMoves": 1,
+        "perfect": false
+      },
+      {
+        "channel": "chessbase_india",
+        "game": "-QhTqnMztPc",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 23,
+        "rightMoves": 23,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "chessbase_india",
+        "game": "uxmf2XQ50Po",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 17,
+        "rightMoves": 17,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "chessbase_india",
+        "game": "uxmf2XQ50Po",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 15,
+        "rightMoves": 15,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "yunker",
+        "game": "LEYxdEWJXCg",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 18,
+        "rightMoves": 16,
+        "wrongMoves": 0,
+        "unsentMoves": 2,
+        "perfect": false
+      },
+      {
+        "channel": "yunker",
+        "game": "LEYxdEWJXCg",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 8,
+        "rightMoves": 8,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "yunker",
+        "game": "nP3Coyk8Puc",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 11,
+        "rightMoves": 11,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "yunker",
+        "game": "nP3Coyk8Puc",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 9,
+        "rightMoves": 9,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "chessflow",
+        "game": "8FWMj6N8mWk",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 9,
+        "rightMoves": 7,
+        "wrongMoves": 0,
+        "unsentMoves": 2,
+        "perfect": false
+      },
+      {
+        "channel": "chessflow",
+        "game": "8FWMj6N8mWk",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 12,
+        "rightMoves": 11,
+        "wrongMoves": 0,
+        "unsentMoves": 1,
+        "perfect": false
+      },
+      {
+        "channel": "anna_cramling",
+        "game": "CCOQQbeP50o",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 20,
+        "rightMoves": 20,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "anna_cramling",
+        "game": "CCOQQbeP50o",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 16,
+        "rightMoves": 16,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "chessbase_india",
+        "game": "2h7U916gmOU",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 21,
+        "rightMoves": 20,
+        "wrongMoves": 0,
+        "unsentMoves": 1,
+        "perfect": false
+      },
+      {
+        "channel": "chessbase_india",
+        "game": "2h7U916gmOU",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 25,
+        "rightMoves": 25,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "chessbase_india",
+        "game": "w2OGPg4C6Xg",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 19,
+        "rightMoves": 19,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "chessbase_india",
+        "game": "w2OGPg4C6Xg",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 12,
+        "rightMoves": 12,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "yunker",
+        "game": "Ld1d_gt-dLY",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 20,
+        "rightMoves": 20,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "yunker",
+        "game": "Ld1d_gt-dLY",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 17,
+        "rightMoves": 17,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "yunker",
+        "game": "piryzKpVkYA",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 7,
+        "rightMoves": 7,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "yunker",
+        "game": "piryzKpVkYA",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 12,
+        "rightMoves": 12,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "chessflow",
+        "game": "G7jwwXn5dWE",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 30,
+        "rightMoves": 30,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "chessflow",
+        "game": "G7jwwXn5dWE",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 24,
+        "rightMoves": 24,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "anna_cramling",
+        "game": "FeqY-gMr554",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 12,
+        "rightMoves": 12,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "anna_cramling",
+        "game": "FeqY-gMr554",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 6,
+        "rightMoves": 5,
+        "wrongMoves": 0,
+        "unsentMoves": 1,
+        "perfect": false
+      },
+      {
+        "channel": "chessbase_india",
+        "game": "41_YW7hUFLo",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 17,
+        "rightMoves": 17,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "chessbase_india",
+        "game": "41_YW7hUFLo",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 18,
+        "rightMoves": 17,
+        "wrongMoves": 1,
+        "unsentMoves": 1,
+        "perfect": false
+      },
+      {
+        "channel": "chessbase_india",
+        "game": "wvZoE3gXuuU",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 16,
+        "rightMoves": 15,
+        "wrongMoves": 0,
+        "unsentMoves": 1,
+        "perfect": false
+      },
+      {
+        "channel": "chessbase_india",
+        "game": "wvZoE3gXuuU",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 11,
+        "rightMoves": 11,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "yunker",
+        "game": "OcPPWH0anEQ_game_1",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 16,
+        "rightMoves": 16,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "yunker",
+        "game": "OcPPWH0anEQ_game_1",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 15,
+        "rightMoves": 15,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "yunker",
+        "game": "qVXO6MSyufE_game_1",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 15,
+        "rightMoves": 15,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "yunker",
+        "game": "qVXO6MSyufE_game_1",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 13,
+        "rightMoves": 13,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "chessflow",
+        "game": "H_u5D0wdvz0",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 12,
+        "rightMoves": 12,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "chessflow",
+        "game": "H_u5D0wdvz0",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 19,
+        "rightMoves": 19,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "anna_cramling",
+        "game": "KcDWB0dvoGo",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 14,
+        "rightMoves": 14,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "anna_cramling",
+        "game": "KcDWB0dvoGo",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 12,
+        "rightMoves": 12,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "chessbase_india",
+        "game": "5KGDlFOCceU",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 28,
+        "rightMoves": 28,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "chessbase_india",
+        "game": "5KGDlFOCceU",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 26,
+        "rightMoves": 26,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "chessbase_india",
+        "game": "x1sv0Sax2j0",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 24,
+        "rightMoves": 24,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "chessbase_india",
+        "game": "x1sv0Sax2j0",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 20,
+        "rightMoves": 20,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "yunker",
+        "game": "OcPPWH0anEQ_game_2",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 17,
+        "rightMoves": 17,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "yunker",
+        "game": "OcPPWH0anEQ_game_2",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 13,
+        "rightMoves": 12,
+        "wrongMoves": 0,
+        "unsentMoves": 1,
+        "perfect": false
+      },
+      {
+        "channel": "yunker",
+        "game": "qVXO6MSyufE_game_2",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 9,
+        "rightMoves": 9,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "yunker",
+        "game": "qVXO6MSyufE_game_2",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 13,
+        "rightMoves": 13,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "chessflow",
+        "game": "IPJhfJwJzcQ",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 32,
+        "rightMoves": 32,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "chessflow",
+        "game": "IPJhfJwJzcQ",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 27,
+        "rightMoves": 26,
+        "wrongMoves": 0,
+        "unsentMoves": 1,
+        "perfect": false
+      },
+      {
+        "channel": "anna_cramling",
+        "game": "TxydJAGxiJw",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 6,
+        "rightMoves": 6,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "anna_cramling",
+        "game": "TxydJAGxiJw",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 7,
+        "rightMoves": 7,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "chessbase_india",
+        "game": "77JN745yKVg",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 13,
+        "rightMoves": 13,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "chessbase_india",
+        "game": "77JN745yKVg",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 17,
+        "rightMoves": 17,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "chessbase_india",
+        "game": "xzrjbzQVvsI",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "white",
+        "userPlies": 12,
+        "rightMoves": 12,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      },
+      {
+        "channel": "chessbase_india",
+        "game": "xzrjbzQVvsI",
+        "model": "chessq-mnv4-conv-m-320-slim-drop10-s2w25-dinov3b-cal",
+        "color": "black",
+        "userPlies": 12,
+        "rightMoves": 12,
+        "wrongMoves": 0,
+        "unsentMoves": 0,
+        "perfect": true
+      }
+    ]
+  }
+}

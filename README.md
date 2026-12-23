@@ -19,7 +19,7 @@ uv run pre-commit install  # once: ruff, ty and uv lock --check on each commit
 The heaviest dependencies are in groups, so `uv sync` leaves them out; add `--group <name>` (or `--all-groups`) for:
 * `synthetic` - Blender as a module (`bpy`), for `camera_chess/synthetic/`
 * `tensorrt` - TensorRT, for `camera_chess/videos/chesscam_model.py`
-* `yolo` - Ultralytics, for training the 2D overlay detector (`scripts/overlay_benchmark/train_yolo.py`)
+* `yolo` - Ultralytics, for training the 2D overlay and 3D board detector (`scripts/overlay_benchmark/train_yolo.py`)
 
 A plain `uv sync` removes groups that aren't asked for, so keep passing them.
 
@@ -31,10 +31,11 @@ gitignored `data/`; tests that need one skip when it isn't there.
 * `camera_chess/labels/` - building and reviewing the ChessCam and SLCC labels
 * `camera_chess/synthetic/` - synthetic boards rendered with Blender (`bpy`), see its README
 * `camera_chess/videos/` - recorded games: shared YouTube source registry (`sources.py`), downloading (`harvest.py`), drawing board regions (`roi_labeller`), reading true moves from the 2D overlay (`overlay_moves`), running the app's model (`chesscam_model`), cutting training crops (`make_training_data`), and building Hugging Face datasets (`make_hf_dataset`); `config.py` reads `data/video_config.yaml`
-* `scripts/` - downloading and packing datasets, unified image evaluation (`eval_image_benchmark.py`), HF card rendering (`render_hf_card.py`), ONNX/LiteRT/TensorRT export, position-head training (`position/`), overlay & tracking benchmarks (`overlay_benchmark/`, `tracking_benchmark/`), and Modal training (`train_chessqueries_modal.py`)
+* `scripts/` - downloading and packing datasets, unified image evaluation (`eval_image_benchmark.py`), HF card rendering (`render_hf_card.py`), ONNX/TensorRT export, native Android latency (`android/`), position-head training (`position/`), overlay & tracking benchmarks (`overlay_benchmark/`, `tracking_benchmark/`), and Modal training (`train_chessqueries_modal.py`)
 * `benchmarks/` - model registry (`models.json`) and canonical image/video evaluation JSONs
 * `hf/` - Hugging Face model and dataset cards (`chesscam-mobilenetv4/`, `yunker-chess/`, etc.)
-* `docs/` - architecture and export studies (e.g. `litert_ab_study.md`)
+* `export/` - the LiteRT exporter (`export_litert.py`), a separate uv project with its own pinned converter stack: `uv run --project export python export/export_litert.py CKPT OUT [--int8 CALIBRATION]`
+* `docs/` - architecture and export studies (e.g. `litert_ab_study.md`, `QUANTIZATION.md`)
 
 ## Licenses
 This repo is under `LICENSE` (PolyForm Noncommercial 1.0.0), the license the ChessQueries code came with
