@@ -14,7 +14,7 @@ for a position late in a game (see is_overlay).
 
 Usage: python -m camera_chess.videos.overlay_moves -d yunker/Br8Y3kCJRCs [-d ...] [--classifier nano|lite] [--retry] [--jobs 4]
 By default uses ChessQ Lite V6 Nano (`nano`, 384px on TensorRT). With --retry, reads again with ChessQ Lite V6 (`lite`,
-644px) any video where `nano` finds no games or ends with >1 mismatched squares, which make_training_data leaves out.
+644px) any video where `nano` finds no games or ends with >1 mismatched squares, whose last position make_training_data drops.
 That takes about 2 minutes a video, one at a time.
 Writes gt.pgn and overlay_moves.json (with each move's time) to the dataset. A new game starts whenever the start
 position comes back, and a video of several games is cut into a dataset per game, `<dataset>_game_N` (see write).
