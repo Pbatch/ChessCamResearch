@@ -20,3 +20,14 @@ jobs:
       - run: uv run ty check
       # Tests that need a dataset under data/ skip, and none need a GPU
       - run: uv run pytest
+
+  # The LiteRT exporter is its own uv project, with its own Python and converter stack
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --project export --locked
+      - run: uv run --project export pytest export/tests
