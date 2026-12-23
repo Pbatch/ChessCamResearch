@@ -381,6 +381,56 @@ def validate(
     return out
 
 
+def _position_sources(tr: dict[str, list[dict]]) -> tuple[list[dict], list[dict]]:
+    """Training items used in full every epoch, and the Yunker ones sampled from"""
+    return [x for k in FIXED_TRAIN_KEYS for x in tr.get(k, [])], tr["yunker_pos"] + tr.get("yunker_extra_pos", [])
+
+
+def planned_items(tr: dict[str, list[dict]], cfg: TrainConfig) -> int:
+    """How many items an epoch is planned to have, which sets the learning rate schedule's length"""
+    fixed, yunker_pos = _position_sources(tr)
+    return len(fixed) + min(cfg.yunker_per_epoch, len(yunker_pos)) + cfg.crops_per_epoch
+
+
+def epoch_items(tr: dict[str, list[dict]], cfg: TrainConfig, rng: random.Random) -> list[dict]:
+    """One epoch's items: the fixed sources, then samples of Yunker positions and of crops, half of the crops from
+    the other channels when there are any"""
+    fixed, yunker_pos = _position_sources(tr)
+    yunker_crops = tr["yunker_crops"]
+    other_crops = tr.get("extra_crops", []) + tr.get("anna_cramling_crops", [])
+    n_other = min(cfg.crops_per_epoch // 2, len(other_crops))
+    crops = rng.sample(yunker_crops, min(cfg.crops_per_epoch - n_other, len(yunker_crops)))
+    if other_crops:
+        crops += rng.sample(other_crops, n_other)
+    return fixed + rng.sample(yunker_pos, min(cfg.yunker_per_epoch, len(yunker_pos))) + crops
+
+
+def make_optimizer(
+    model: Located, cfg: TrainConfig, lr_scale: float, total_steps: int
+) -> tuple[torch.optim.Optimizer, torch.optim.lr_scheduler.LambdaLR]:
+    """AdamW with separate rates for the decoder, position head and (when unfrozen) encoder, warmed up over 100 steps
+    and then cosine-decayed"""
+    decoder = [
+        p
+        for n, p in model.named_parameters()
+        if p.requires_grad and not n.startswith("pos.") and not n.startswith(ENCODER_PARTS)
+    ]
+    params: list[dict[str, Any]] = [
+        {"params": decoder, "lr": cfg.lr_decoder * lr_scale},
+        {"params": list(model.pos.parameters()), "lr": cfg.lr_pos * lr_scale},
+    ]
+    if model.encoder_unfrozen:
+        encoder = [p for n, p in model.named_parameters() if n.startswith(ENCODER_PARTS)]
+        params.append({"params": encoder, "lr": cfg.lr_decoder * lr_scale * cfg.enc_lr_mult})
+    opt = torch.optim.AdamW(params, weight_decay=0.01)
+
+    def factor(step: int) -> float:
+        progress = min(step, total_steps) / max(1, total_steps)
+        return min(1.0, step / 100.0) * 0.5 * (1.0 + math.cos(math.pi * progress))
+
+    return opt, torch.optim.lr_scheduler.LambdaLR(opt, factor)
+
+
 def run_phase(
     phase_name: str,
     model: Located,
@@ -401,36 +451,11 @@ def run_phase(
     mean = torch.tensor(IMAGENET_MEAN, device=device).view(1, 3, 1, 1)
     std = torch.tensor(IMAGENET_STD, device=device).view(1, 3, 1, 1)
 
-    fixed = [x for k in FIXED_TRAIN_KEYS for x in tr.get(k, [])]
-    yunker_pos = tr["yunker_pos"] + tr.get("yunker_extra_pos", [])
-    other_crops = tr.get("extra_crops", []) + tr.get("anna_cramling_crops", [])
-
     bs = cfg.batch_size
-    steps_per = (len(fixed) + min(cfg.yunker_per_epoch, len(yunker_pos)) + cfg.crops_per_epoch) // bs
+    steps_per = planned_items(tr, cfg) // bs
     total = epochs * steps_per
 
-    params = [
-        {
-            "params": [
-                p
-                for n, p in model.named_parameters()
-                if p.requires_grad and not n.startswith("pos.") and not n.startswith(ENCODER_PARTS)
-            ],
-            "lr": cfg.lr_decoder * lr_scale,
-        },
-        {"params": model.pos.parameters(), "lr": cfg.lr_pos * lr_scale},
-    ]
-    if unfreeze:
-        params.append(
-            {
-                "params": [p for n, p in model.named_parameters() if n.startswith(ENCODER_PARTS)],
-                "lr": cfg.lr_decoder * lr_scale * cfg.enc_lr_mult,
-            }
-        )
-    opt = torch.optim.AdamW(params, weight_decay=0.01)
-    sched = torch.optim.lr_scheduler.LambdaLR(
-        opt, lambda s: min(1.0, s / 100.0) * 0.5 * (1.0 + math.cos(math.pi * min(s, total) / max(1, total)))
-    )
+    opt, sched = make_optimizer(model, cfg, lr_scale, total)
 
     wb_cfg = {
         **{k: str(v) if isinstance(v, Path) else v for k, v in asdict(cfg).items()},
@@ -460,14 +485,7 @@ def run_phase(
     step = 0
     t0 = time.time()
     for ep in range(epochs):
-        rng = random.Random(cfg.seed * 1000 + ep + (500 if unfreeze else 0))
-        if other_crops:
-            n_other = min(cfg.crops_per_epoch // 2, len(other_crops))
-            n_yk = min(cfg.crops_per_epoch - n_other, len(tr["yunker_crops"]))
-            crop_sample = rng.sample(tr["yunker_crops"], n_yk) + rng.sample(other_crops, n_other)
-        else:
-            crop_sample = rng.sample(tr["yunker_crops"], min(cfg.crops_per_epoch, len(tr["yunker_crops"])))
-        items = fixed + rng.sample(yunker_pos, min(cfg.yunker_per_epoch, len(yunker_pos))) + crop_sample
+        items = epoch_items(tr, cfg, random.Random(cfg.seed * 1000 + ep + (500 if unfreeze else 0)))
 
         dl = torch.utils.data.DataLoader(
             PositionDataset(items, cfg.data, res, cfg.kd),

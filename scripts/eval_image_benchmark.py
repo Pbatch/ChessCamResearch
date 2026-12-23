@@ -39,14 +39,13 @@ from camera_chess.chessqueries.models.base import predict_all
 from camera_chess.chessqueries.models.checkpoint import (
     load_checkpoint_model,
     read_safetensors_metadata,
-    sha256_file,
 )
 from camera_chess.chessqueries.models.chessqueries_model import ChessQueriesModel
 from camera_chess.config import REPO_ROOT
+from camera_chess.files import sha256_file
 from camera_chess.videos.sources import VIDEO_SOURCES
+from scripts.benchmark_registry import BENCHMARKS_DIR, load_registry
 
-BENCHMARKS_DIR = REPO_ROOT / "benchmarks"
-MODELS_REGISTRY = BENCHMARKS_DIR / "models.json"
 IMAGE_OUT_DIR = BENCHMARKS_DIR / "image"
 
 # Canonical dataset groups for reporting & macro-averaging
@@ -94,12 +93,6 @@ def compute_group_summary(datasets_out: dict[str, dict[str, Any]], group: tuple[
         "macro_per_square_accuracy": sum(m["per_square_accuracy"] for m in valid) / n,
         "macro_mean_wrong_squares": sum(m["mean_wrong_squares"] for m in valid) / n,
     }
-
-
-def load_registry() -> dict[str, dict[str, Any]]:
-    if not MODELS_REGISTRY.is_file():
-        return {}
-    return json.loads(MODELS_REGISTRY.read_text()).get("models", {})
 
 
 class _RgbaResizeDataset(Dataset):

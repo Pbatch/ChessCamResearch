@@ -128,7 +128,7 @@ def load_keyframes(ds: str, use_cache: bool = True) -> tuple[np.ndarray, float]:
     return frames, (time.perf_counter() - t0) * 1000.0
 
 
-def _lower_priority() -> None:
+def lower_priority() -> None:
     try:
         os.nice(10)
     except OSError:
@@ -311,7 +311,7 @@ def main(
     if jobs <= 1:
         records = [_eval_cpu_video(w) for w in work]
     else:
-        with ProcessPoolExecutor(max_workers=jobs, initializer=_lower_priority) as ex:
+        with ProcessPoolExecutor(max_workers=jobs, initializer=lower_priority) as ex:
             records = list(ex.map(_eval_cpu_video, work))
 
     # Run GPU detectors sequentially in main process (single CUDA context)

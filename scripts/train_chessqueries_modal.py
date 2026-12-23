@@ -29,7 +29,7 @@ Resume a stopped run from its last checkpoint with the same run name and setting
 
 import json
 import tomllib
-from dataclasses import asdict
+from dataclasses import asdict, fields
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -149,39 +149,13 @@ def main(
     gpu: str = "RTX-PRO-6000",
     cpu: int = 8,
 ) -> None:
+    # Read first, while the arguments are the only locals: those named after a TrainingConfig setting are passed on
+    arguments = dict(locals())
     settings: dict[str, Any] = {
-        "epochs": epochs,
-        "batch_size": batch_size,
-        "lr_scaling": lr_scaling,
-        "resume_checkpoint": resume_checkpoint,
-        "precision": precision,
-        "resolution": resolution,
-        "encoder": encoder,
-        "learning_rate": learning_rate,
-        "encoder_learning_rate": encoder_learning_rate,
-        "warmup_epochs": warmup_epochs,
-        "unfreeze_epoch": unfreeze_epoch,
-        "seed": seed,
-        "workers": workers,
-        "init_weights": init_weights,
-        "eval_datasets": eval_datasets,
-        "gpu_augment": gpu_augment,
-        "decoder_layers": decoder_layers,
-        "decoder_ff_mult": decoder_ff_mult,
-        "fpn_fuse": fpn_fuse,
-        "distill_from": distill_from,
-        "teacher_cache": teacher_cache,
-        "distill_weight": distill_weight,
-        "distill_temperature": distill_temperature,
-        "attn_distill_weight": attn_distill_weight,
-        "dataset_balance_alpha": dataset_balance_alpha,
-        "wandb_project": wandb_project,
-        "wandb_entity": wandb_entity,
+        f.name: arguments[f.name] for f in fields(TrainingConfig) if arguments.get(f.name) is not None
     }
     # Checked here rather than after a GPU has spun up, and sent and saved in full, defaults included
-    config: dict[str, Any] = asdict(
-        TrainingConfig(dataset=dataset, run_name=run_name, **{k: v for k, v in settings.items() if v is not None})
-    )
+    config: dict[str, Any] = asdict(TrainingConfig(**settings))
     if evaluate_only and not config["init_weights"]:
         raise ValueError("--evaluate-only scores --init-weights, so pass them")
     submission_dir = Path("data/modal-runs")

@@ -30,12 +30,11 @@ import numpy as np
 from loguru import logger
 
 from camera_chess.chessqueries.core import PIECE_SYMBOLS
-from camera_chess.config import REPO_ROOT, get_config
+from camera_chess.config import get_config
 from camera_chess.videos.config import is_unusable, load_all
+from scripts.benchmark_registry import BENCHMARKS_DIR, load_registry
 
 HERE = Path(__file__).resolve().parent
-BENCHMARKS_DIR = REPO_ROOT / "benchmarks"
-MODELS_REGISTRY = BENCHMARKS_DIR / "models.json"
 VIDEO_OUT_DIR = BENCHMARKS_DIR / "video"
 CLASSES = PIECE_SYMBOLS
 
@@ -50,12 +49,6 @@ class GameSpec:
 
 def load_config() -> dict[str, Any]:
     return json.loads((HERE / "config.json").read_text())
-
-
-def load_registry() -> dict[str, dict[str, Any]]:
-    if not MODELS_REGISTRY.is_file():
-        return {}
-    return json.loads(MODELS_REGISTRY.read_text()).get("models", {})
 
 
 def discover_games(

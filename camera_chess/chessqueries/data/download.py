@@ -6,7 +6,6 @@ visible at their final path only after any available SHA-256 check succeeds.
 
 from __future__ import annotations
 
-import hashlib
 import shutil
 import tempfile
 import uuid
@@ -23,6 +22,7 @@ from camera_chess.chessqueries.data.base import DatasetName
 from camera_chess.chessqueries.data.chesscog import ChessCog
 from camera_chess.chessqueries.data.chessred import ChessReD
 from camera_chess.config import get_config
+from camera_chess.files import sha256_file
 
 # --- ChessReD (4TU.ResearchData) ------------------------------------------- #
 CHESSRED_ANNOTATIONS_URL = (
@@ -51,14 +51,6 @@ class _ArchiveValidationError(RuntimeError):
     """A downloaded archive is readable enough to inspect but is invalid."""
 
 
-def _sha256(path: Path, chunk: int = 1 << 20) -> str:
-    h = hashlib.sha256()
-    with open(path, "rb") as f:
-        for block in iter(lambda: f.read(chunk), b""):
-            h.update(block)
-    return h.hexdigest()
-
-
 def _part_path(dest: Path) -> Path:
     return dest.with_name(f"{dest.name}.part")
 
@@ -66,7 +58,7 @@ def _part_path(dest: Path) -> Path:
 def _ready(dest: Path, expected_sha256: str | None) -> bool:
     if not dest.is_file() or dest.stat().st_size == 0:
         return False
-    return expected_sha256 is None or _sha256(dest) == expected_sha256
+    return expected_sha256 is None or sha256_file(dest) == expected_sha256
 
 
 def _prepare_part(dest: Path, expected_sha256: str | None) -> tuple[Path, bool]:
@@ -90,7 +82,7 @@ def _finish_part(
     if not part.is_file() or part.stat().st_size == 0:
         raise RuntimeError(f"download produced no file at {part}")
     if expected_sha256:
-        actual = _sha256(part)
+        actual = sha256_file(part)
         if actual != expected_sha256:
             if discard_hash_mismatch:
                 part.unlink()

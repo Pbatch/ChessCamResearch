@@ -13,7 +13,6 @@ Usage:
 import argparse
 import hashlib
 import json
-import os
 import shutil
 import subprocess
 from concurrent.futures import ProcessPoolExecutor
@@ -23,7 +22,7 @@ from camera_chess.config import get_config
 from camera_chess.videos.config import video_path
 from camera_chess.videos.find_overlay import DEFAULT_JOBS
 from scripts.overlay_benchmark.run import HERE as BENCH_DIR
-from scripts.overlay_benchmark.run import discover_videos, select_sample
+from scripts.overlay_benchmark.run import discover_videos, lower_priority, select_sample
 
 DATASET_DIR = get_config().DATA_ROOT / "overlay_yolo_dataset"
 BASE_WEIGHTS = get_config().MODELS_ROOT / "yolo26n.pt"
@@ -58,13 +57,6 @@ def _probe_video(path: Path) -> tuple[int, int, float]:
         check=True,
     ).stdout.split()
     return int(out[0]), int(out[1]), float(out[2])
-
-
-def _lower_priority() -> None:
-    try:
-        os.nice(10)
-    except OSError:
-        pass
 
 
 def _extract_video(args: tuple[str, list[int] | None, str, Path, int]) -> tuple[str, int]:
@@ -162,7 +154,7 @@ def prepare_dataset(
         f"Preparing YOLO dataset in {out_dir} from {len(tasks)} videos "
         f"(excluded {len(excluded)} benchmark videos, holdout={sorted(holdout)}): {counts}"
     )
-    with ProcessPoolExecutor(max_workers=max(1, jobs), initializer=_lower_priority) as ex:
+    with ProcessPoolExecutor(max_workers=max(1, jobs), initializer=lower_priority) as ex:
         results = list(ex.map(_extract_video, tasks))
     total_imgs = sum(n for _, n in results)
     print(f"Extracted {total_imgs} images from {sum(n > 0 for _, n in results)}/{len(tasks)} videos")

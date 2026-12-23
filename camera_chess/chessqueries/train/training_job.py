@@ -99,7 +99,7 @@ RESUME_FIXED = (
 class TrainingConfig:
     """Defaults train the v4 Stage 1 recipe: MobileNetV4-Conv-M at 320px with FPN fusion and
     half-FFN decoder (ab2) + differential LR (3e-4 encoder / 1e-3 decoder, unfreeze at epoch 2,
-    ab4) on all 12 datasets, with logit + spatial attention distillation."""
+    ab4) on all datasets, with logit + spatial attention distillation."""
 
     dataset: str
     run_name: str

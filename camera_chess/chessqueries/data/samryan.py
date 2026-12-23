@@ -22,7 +22,6 @@ from pathlib import Path
 from types import MappingProxyType
 from urllib.parse import quote
 
-import chess
 import cv2
 import numpy as np
 import requests
@@ -33,6 +32,7 @@ from tqdm import tqdm
 from camera_chess.chessqueries.core import Board, Split
 from camera_chess.chessqueries.data.base import BoardSample, ChessDataset, DatasetName
 from camera_chess.chessqueries.data.fenit import assign_splits, games
+from camera_chess.chessqueries.data.photo_sources import crop_box, fetch, match_placement, shrink
 from camera_chess.config import get_config
 
 REPO = "samryan18/chess-dataset"
@@ -54,15 +54,7 @@ WORKERS = 8
 
 def placement_from_name(name: str) -> str | None:
     """A photo's file name -> the piece placement it names, or None when it names none"""
-    m = NAME.fullmatch(Path(name).stem)
-    if m is None:
-        return None
-    placement = m.group(1).replace("-", "/")
-    try:
-        chess.Board(f"{placement} w - - 0 1")
-    except ValueError:  # a rank that isn't eight squares
-        return None
-    return placement
+    return match_placement(NAME, name)
 
 
 def _upright_size(im: Image.Image) -> tuple[int, int]:
@@ -128,17 +120,6 @@ def board_corners(photo: Path, warp: Path) -> list[tuple[float, float]] | None:
     return [(float(x), float(y)) for x, y in corners]
 
 
-def crop_box(corners: list[tuple[float, float]], width: int, height: int) -> tuple[int, int, int, int]:
-    """(x0, y0, x1, y1): the corners' bounding box, kept within the photo"""
-    xs, ys = [x for x, _ in corners], [y for _, y in corners]
-    return (
-        max(0, round(min(xs))),
-        max(0, round(min(ys))),
-        min(width, round(max(xs))),
-        min(height, round(max(ys))),
-    )
-
-
 def git_blob_sha(data: bytes) -> str:
     """The SHA-1 git names a file's contents by, as the tree listing gives it"""
     return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
@@ -146,17 +127,8 @@ def git_blob_sha(data: bytes) -> str:
 
 def _fetch(session: requests.Session, path: str, sha: str, dest: Path) -> Path:
     """The repo file at ``path``, downloaded once to ``dest`` and checked against its git blob SHA"""
-    if dest.is_file() and git_blob_sha(dest.read_bytes()) == sha:
-        return dest
-    r = session.get(f"https://raw.githubusercontent.com/{REPO}/{COMMIT}/{quote(path)}", timeout=120)
-    r.raise_for_status()
-    if git_blob_sha(r.content) != sha:
-        raise RuntimeError(f"SHA mismatch for {path}")
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    part = dest.with_name(dest.name + ".part")
-    part.write_bytes(r.content)
-    part.replace(dest)
-    return dest
+    url = f"https://raw.githubusercontent.com/{REPO}/{COMMIT}/{quote(path)}"
+    return fetch(session, url, dest, is_valid=lambda data: git_blob_sha(data) == sha)
 
 
 def download(root: Path) -> list[tuple[Path, Path]]:
@@ -212,9 +184,7 @@ def build(root: Path | None = None) -> Path:
             photo = ImageOps.exif_transpose(im).convert("RGB")
         box = crop_box(corners, photo.width, photo.height)
         crop = photo.crop(box)
-        scale = min(1.0, MAX_SIDE / min(crop.size))
-        if scale < 1:
-            crop = crop.resize((round(crop.width * scale), round(crop.height * scale)), Image.Resampling.LANCZOS)
+        crop, scale = shrink(crop, MAX_SIDE)
         crop.save(root / image, format="JPEG", quality=JPEG_QUALITY)
         return {
             "image": image,

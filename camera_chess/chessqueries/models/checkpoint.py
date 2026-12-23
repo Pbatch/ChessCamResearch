@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 from enum import StrEnum
 from pathlib import Path
 from typing import Any
@@ -12,6 +11,7 @@ from safetensors import safe_open
 from safetensors.torch import load_file, save_file
 
 from camera_chess.chessqueries.models.chessqueries_model import ChessQueriesModel, HeadType
+from camera_chess.files import sha256_file
 
 FORMAT_NAME = "chessqueries-safetensors-v1"
 WEIGHTS_LICENSE = "MIT"
@@ -37,14 +37,6 @@ class CheckpointPrecision(StrEnum):
     @property
     def dtype(self) -> torch.dtype:
         return torch.float16 if self is self.FP16 else torch.float32
-
-
-def sha256_file(path: Path) -> str:
-    digest = hashlib.sha256()
-    with Path(path).open("rb") as handle:
-        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
 
 
 def _as_bool(value: str, field: str) -> bool:

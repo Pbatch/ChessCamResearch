@@ -27,9 +27,8 @@ from typing import Any
 
 from camera_chess.config import REPO_ROOT
 from camera_chess.videos.sources import VIDEO_SOURCES
+from scripts.benchmark_registry import BENCHMARKS_DIR, MODELS_REGISTRY, load_registry
 
-BENCHMARKS_DIR = REPO_ROOT / "benchmarks"
-MODELS_REGISTRY = BENCHMARKS_DIR / "models.json"
 IMAGE_DIR = BENCHMARKS_DIR / "image"
 VIDEO_DIR = BENCHMARKS_DIR / "video"
 DEFAULT_CARD = REPO_ROOT / "hf" / "chesscam-mobilenetv4" / "README.md"
@@ -269,7 +268,7 @@ def render_all(
     image_dir: Path = IMAGE_DIR,
     video_dir: Path = VIDEO_DIR,
 ) -> str:
-    registry = json.loads(registry_path.read_text()).get("models", {}) if registry_path.is_file() else {}
+    registry = load_registry(registry_path)
     image_data = (
         {p.stem: json.loads(p.read_text()) for p in sorted(image_dir.glob("*.json"))} if image_dir.is_dir() else {}
     )
