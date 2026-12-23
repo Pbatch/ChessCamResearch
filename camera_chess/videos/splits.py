@@ -21,8 +21,10 @@ from pathlib import Path
 from loguru import logger
 
 from camera_chess.config import REPO_ROOT, get_config
-from camera_chess.videos.sources import VIDEO_SOURCES
+from camera_chess.videos.sources import PENDING_SOURCES, VIDEO_SOURCES
 
+# With those not trained on yet, so that their splits are ready when they are
+SOURCES = VIDEO_SOURCES | PENDING_SOURCES
 # In the resources folder as that is what the Modal image copies besides .py files
 SPLITS_PATH = REPO_ROOT / "camera_chess" / "chessqueries" / "data" / "resources" / "video_splits.json"
 SPLITS = ("train", "val", "test")
@@ -98,12 +100,12 @@ def hold_out(frames: dict[str, int], share: float) -> set[str]:
 
 def first_split(source: str, video: str, benchmark: AbstractSet[str]) -> str:
     """A new video's split, from its id alone, so that it doesn't depend on which others are added"""
-    if VIDEO_SOURCES[source].benchmark and video in benchmark:
+    if SOURCES[source].benchmark and video in benchmark:
         return "test"
     u = int(hashlib.sha256(video.encode()).hexdigest(), 16) / 2**256
     if u < HELD_OUT:
         return "val"
-    return "test" if u < 2 * HELD_OUT and not VIDEO_SOURCES[source].benchmark else "train"
+    return "test" if u < 2 * HELD_OUT and not SOURCES[source].benchmark else "train"
 
 
 def assign(
@@ -115,7 +117,7 @@ def assign(
     for source, videos in frames.items():
         known = out.setdefault(source, {})
         new = {v: n for v, n in videos.items() if v not in known}
-        if known or VIDEO_SOURCES[source].benchmark:
+        if known or SOURCES[source].benchmark:
             known.update({v: first_split(source, v, benchmark) for v in new})
             continue
         test = hold_out(new, HELD_OUT)
@@ -145,8 +147,10 @@ def local_videos() -> tuple[dict[str, dict[str, int]], dict[str, set[str]]]:
     """({source: {video: frames}}, {group: late_positions}) of the crops under data/"""
     root = get_config().DATA_ROOT
     frames, games = {}, {}
-    for source in VIDEO_SOURCES:
+    for source in SOURCES:
         path = root / f"{source}_crops" / "annotations.json"
+        if source in PENDING_SOURCES and not path.is_file():
+            continue
         annotations = json.loads(path.read_text())
         frames[source] = dict(Counter(video_of(a["group"]) for a in annotations))
         for group in {a["group"] for a in annotations}:
