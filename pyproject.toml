@@ -27,7 +27,7 @@ dependencies = [
     "requests==2.34.2",
     "safetensors==0.8.0",
     "scipy==1.17.1",
-    "timm==1.0.30",
+    "timm==1.0.32",
     "torch==2.15.0",
     "torchvision==0.29.2",
     "tqdm==4.70.1",
@@ -65,8 +65,9 @@ modal = [
 line-length = 120
 
 [tool.ty.src]
-# PEP 723 scripts: ty checks them against their own inline dependencies, not this environment
-exclude = [".venv", "**/__pycache__", "data", "scripts/export_litert.py", "scripts/profile_litert_ops.py"]
+# export/ is its own uv project (export/pyproject.toml) and profile_litert_ops.py a PEP 723 script: each pins its
+# own converter stack, so neither is checked against this environment
+exclude = [".venv", "**/__pycache__", "data", "export", "scripts/profile_litert_ops.py"]
 
 [tool.ty.analysis]
 # Run outside this environment: the ONNX and LiteRT exporters pin their own converters

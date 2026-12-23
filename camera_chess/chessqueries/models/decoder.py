@@ -5,7 +5,7 @@ Parameter names, initialisation and maths match ``nn.TransformerDecoder`` of
 saved from that load unchanged, and a seed gives the same initial weights.
 
 Written out so the same code runs batched, (B, tokens, C), for training and on 2D (tokens, C)
-tensors for the LiteRT export (scripts/export_litert.py), whose WebGPU delegate mislays out 3D
+tensors for the LiteRT export (export/export_litert.py), whose WebGPU delegate mislays out 3D
 linear outputs and rejects tensors above 3D on the way into attention. It also returns the
 last layer's cross-attention weights, which the browser model turns into the board orientation.
 """

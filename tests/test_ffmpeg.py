@@ -1,6 +1,7 @@
 import shutil
 import subprocess
 
+import numpy as np
 import pytest
 
 from camera_chess.videos import overlay_moves
@@ -24,14 +25,29 @@ def video(tmp_path_factory):
     return path
 
 
-def test_overlay_frames_crop_and_scale(video):
-    frames = list(overlay_moves.read_frames(str(video), (80, 0, 160, 240)))
+def test_overlay_frames_crop_and_scale(tmp_path):
+    # 2 seconds of a chessboard at the region to crop, with red either side of it
+    pattern = np.add.outer(np.arange(8), np.arange(8)) % 2 == 0
+    picture = np.full((240, 320, 3), (255, 0, 0), np.uint8)
+    picture[:, 80:240] = np.where(pattern, 230, 60).repeat(30, axis=0).repeat(20, axis=1)[..., None]
+    path = tmp_path / "board.mp4"
+    subprocess.run(
+        [
+            "ffmpeg", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "320x240", "-r", "25", "-i", "-",
+            "-c:v", "libx264", "-pix_fmt", "yuv420p", str(path),
+        ],
+        input=picture.tobytes() * 50,
+        check=True,
+    )  # fmt: skip
+
+    frames = list(overlay_moves.read_frames(str(path), (80, 0, 160, 240)))
     assert abs(len(frames) - 2 * overlay_moves.FPS) <= 1
     t, frame = frames[1]
     assert t == pytest.approx(1 / overlay_moves.FPS)
     assert frame.shape == (overlay_moves.SIZE, overlay_moves.SIZE, 3)
-    left, right = frame[:, :100].mean((0, 1)), frame[:, -100:].mean((0, 1))
-    assert left[0] > 200 > left[2] and right[2] > 200 > right[0]
+    square = overlay_moves.SIZE // 8
+    centres = frame[square // 2 :: square, square // 2 :: square].astype(int)
+    assert np.abs(centres - np.where(pattern, 230, 60)[..., None]).max() < 20
 
 
 def test_rgba_frames_with_an_odd_exact_crop(video):

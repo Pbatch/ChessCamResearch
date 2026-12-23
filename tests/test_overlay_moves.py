@@ -223,3 +223,21 @@ def test_nano_falls_back_to_lite_when_unclean(monkeypatch):
     overlay_moves.main(["a"], jobs=1)
     assert built == ["nano", "lite"]
     assert written == [("a", [{**good, "by": "lite"}])]
+
+
+def test_grid_score_tells_an_overlay_from_an_end_screen_and_the_camera():
+    pattern = np.add.outer(np.arange(8), np.arange(8)) % 2
+    colors = np.array([[235, 236, 208], [115, 149, 82]], np.uint8)
+    board = colors[pattern].repeat(48, axis=0).repeat(48, axis=1)
+    # A piece on every square and a highlighted move leave it an overlay
+    played = board.copy()
+    for i in range(8):
+        played[i * 48 + 14 : i * 48 + 34, :] = 20
+    played[:48, :48] = (120, 200, 210)
+    assert overlay_moves.is_overlay(board) and overlay_moves.is_overlay(played)
+    # A bigger board behind the box, as on an end screen
+    zoomed = colors[pattern].repeat(80, axis=0).repeat(80, axis=1)[60:444, 100:484]
+    assert not overlay_moves.is_overlay(zoomed)
+    noise = np.random.default_rng(0).integers(0, 255, (384, 384, 3), np.uint8)
+    assert not overlay_moves.is_overlay(noise)
+    assert not overlay_moves.is_overlay(np.zeros((384, 384, 3), np.uint8))

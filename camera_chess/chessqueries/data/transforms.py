@@ -1,9 +1,4 @@
-"""Image transforms: scale [0,255]->[0,1], square resize, normalize.
-
-Two normalization regimes (see :class:`Normalization`): the project default
-(ImageNet stats, used by the ViT models) and ChessReD's own preprocessing — a
-``ToPILImage`` round-trip + their channel stats — kept bit-faithful so the
-ResNeXt baseline trains/evaluates exactly as Masouris & van Gemert (VISAPP 2024)."""
+"""Image transforms: scale [0,255]->[0,1], square resize, ImageNet normalization."""
 
 from __future__ import annotations
 
@@ -15,17 +10,6 @@ from torchvision import transforms
 
 IMAGENET_MEAN = [0.485, 0.456, 0.406]
 IMAGENET_STD = [0.229, 0.224, 0.225]
-
-# ChessReD's exact normalization statistics (computed on their 1024x1024 images).
-CHESSRED_MEAN = [0.47225544, 0.51124555, 0.55296206]
-CHESSRED_STD = [0.27787283, 0.27054584, 0.27802786]
-
-
-class Normalization(str, Enum):
-    """Preprocessing regime: ImageNet (ViT pipeline) or ChessReD (ResNeXt baseline)."""
-
-    IMAGENET = "imagenet"
-    CHESSRED = "chessred"
 
 
 class Augment(str, Enum):
@@ -59,22 +43,8 @@ def build_transform(
     resolution: int = 518,
     train: bool = False,
     augment: Augment | str = Augment.PHOTOMETRIC,
-    normalization: Normalization = Normalization.IMAGENET,
 ):
     augment = Augment(augment)  # unknown presets raise instead of silently degrading
-    if normalization is Normalization.CHESSRED:
-        # ChessReD-faithful preprocessing: square resize + ToPILImage round-trip
-        # (load-bearing — the exact op the released weights were trained with) +
-        # their channel stats. Their recipe used NO augmentation, so train/val are
-        # identical here; `train`/`augment` are deliberately ignored.
-        return transforms.Compose(
-            [
-                transforms.Resize((resolution, resolution), antialias=None),
-                transforms.ToPILImage(),
-                transforms.ToTensor(),
-                transforms.Normalize(CHESSRED_MEAN, CHESSRED_STD),
-            ]
-        )
     ops: list[Callable[..., Any]] = [
         transforms.Lambda(lambda x: x / 255.0),
         transforms.Resize((resolution, resolution), antialias=True),

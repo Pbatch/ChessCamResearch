@@ -3,12 +3,12 @@
 import torch
 
 from camera_chess.chessqueries.data.base import DatasetName
-from camera_chess.chessqueries.data.transforms import Augment, Normalization
+from camera_chess.chessqueries.data.transforms import Augment
 from camera_chess.chessqueries.models.chessqueries_model import HeadType
 from camera_chess.chessqueries.train import lit  # noqa: F401  (import registers the globals)
 from camera_chess.chessqueries.train.lit import Schedule
 
-HPARAM_ENUMS = {Augment, DatasetName, HeadType, Normalization, Schedule}
+HPARAM_ENUMS = {Augment, DatasetName, HeadType, Schedule}
 
 
 def test_hparam_enums_are_weights_only_safe():

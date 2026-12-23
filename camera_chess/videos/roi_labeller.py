@@ -1,8 +1,8 @@
 """Serves a page for drawing each video's board boxes, and saves them to video_config.yaml.
 
-`roi` is the 3D board as [x, y, width, height] in video pixels. The 2D board (`overlay_roi`) is found by a
-script (find_overlay), so this tool only shows it and never saves it, unless run with --overlay for the videos the
-script can't box, when either can be drawn. A video can instead be marked `unusable: true`, e.g. when the board can't
+`roi` is the 3D board as [x, y, width, height] in video pixels. camera_chess.videos.find_boards finds
+both it and the 2D board (`overlay_roi`), so this is for the videos it can't box and for correcting it. The 2D board
+is only shown, never saved, unless run with --overlay, when either can be drawn. A video can instead be marked `unusable: true`, e.g. when the board can't
 be seen.
 
 Usage: python -m camera_chess.videos.roi_labeller [--port 8000] [--overlay], then open http://localhost:8000
@@ -84,6 +84,8 @@ def save_labels(dataset, labels, keys=ROI_KEYS):
     for k in keys:
         if labels.get(k) is not None:
             d[k] = [round(v) for v in labels[k]]
+            if k == "roi":
+                d.pop("roi_auto", None)  # drawn or confirmed by hand, no longer find_boards'
     if labels.get("unusable") is True:
         d["unusable"] = True
     elif labels.get("unusable") is False:
@@ -137,8 +139,6 @@ def main(port, overlay=False):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--port", "-p", type=int, default=8000)
-    parser.add_argument(
-        "--overlay", action="store_true", help="also draw the 2D box, for videos find_overlay can't box"
-    )
+    parser.add_argument("--overlay", action="store_true", help="also draw the 2D box, for videos find_boards can't box")
     args = parser.parse_args()
     main(args.port, args.overlay)

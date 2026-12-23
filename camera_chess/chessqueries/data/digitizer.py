@@ -29,6 +29,7 @@ from tqdm import tqdm
 
 from camera_chess.chessqueries.core import Board, Split
 from camera_chess.chessqueries.data.base import BoardSample, ChessDataset, DatasetName
+from camera_chess.chessqueries.data.photo_sources import crop_box, fetch
 from camera_chess.config import get_config
 
 REPO = "OliverButlerSU/Realtime-Chess-Digitizer"
@@ -72,17 +73,6 @@ def placements(moves: list[str]) -> list[str]:
     return out
 
 
-def crop_box(corners: list[tuple[int, int]], width: int, height: int) -> tuple[int, int, int, int]:
-    """(x0, y0, x1, y1): the corners' bounding box, kept within the frame"""
-    xs, ys = [x for x, _ in corners], [y for _, y in corners]
-    return (
-        max(0, round(min(xs))),
-        max(0, round(min(ys))),
-        min(width, round(max(xs))),
-        min(height, round(max(ys))),
-    )
-
-
 def _raw_url(path: str) -> str:
     return f"https://raw.githubusercontent.com/{REPO}/{COMMIT}/{quote(path)}"
 
@@ -108,18 +98,6 @@ def _game_files(session: requests.Session) -> dict[int, list[str]]:
     return {g: sorted(paths) for g, paths in frames.items()}
 
 
-def _fetch(session: requests.Session, path: str, dest: Path) -> Path:
-    """The repo file at ``path``, downloaded once to ``dest``"""
-    if not dest.is_file():
-        r = session.get(_raw_url(path), timeout=60)
-        r.raise_for_status()
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        part = dest.with_name(dest.name + ".part")
-        part.write_bytes(r.content)
-        part.replace(dest)
-    return dest
-
-
 def build(root: Path | None = None) -> Path:
     """Download the games at ``COMMIT`` to ``root/source`` and write ``root/images/<split>/*.jpg`` and
     ``root/annotations.json``. Downloads are kept, so a rerun only fetches what is missing."""
@@ -129,7 +107,9 @@ def build(root: Path | None = None) -> Path:
     annotations = []
     for game in tqdm(GAMES, desc="digitizer games"):
         moves_path = f"{GAMES_DIR}/Game {game}/moves.txt"
-        rotation, corners, moves = parse_moves(_fetch(session, moves_path, root / "source" / moves_path).read_text())
+        rotation, corners, moves = parse_moves(
+            fetch(session, _raw_url(moves_path), root / "source" / moves_path).read_text()
+        )
         fens = placements(moves)
         if len(fens) != len(frames[game]):
             raise RuntimeError(f"game {game}: {len(frames[game])} frames for {len(fens)} positions")
@@ -137,7 +117,7 @@ def build(root: Path | None = None) -> Path:
         (root / "images" / split.value).mkdir(parents=True, exist_ok=True)
         for ply, (path, fen) in enumerate(zip(frames[game], fens, strict=True)):
             image = f"images/{split.value}/digitizer_g{game:02d}_{ply:03d}.jpg"
-            with Image.open(_fetch(session, path, root / "source" / path)) as frame:
+            with Image.open(fetch(session, _raw_url(path), root / "source" / path)) as frame:
                 box = crop_box(corners, frame.width, frame.height)
                 frame.convert("RGB").crop(box).save(root / image, format="JPEG", quality=JPEG_QUALITY)
             annotations.append(

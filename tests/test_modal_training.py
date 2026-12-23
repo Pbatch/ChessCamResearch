@@ -1,11 +1,12 @@
 """Modal training: submission returns without waiting, and the job's config, staging and resume guards."""
 
 import importlib.util
+import inspect
 import json
 import os
 import tarfile
 import tomllib
-from dataclasses import asdict
+from dataclasses import asdict, fields
 from pathlib import Path
 from typing import Any
 from unittest.mock import Mock
@@ -325,3 +326,10 @@ def test_volume_checkpoint_batches_best_and_last_and_throttles_last_only(tmp_pat
     # Forced flush at fit end commits the pending last checkpoint
     cb._flush_commit(force=True)
     assert commit.call_count == 2
+
+
+def test_every_launcher_option_is_a_setting_or_its_own() -> None:
+    """main passes on the arguments named after a TrainingConfig setting, so a misnamed one would be dropped"""
+    # Modal wraps main, and keeps the function itself in raw_f
+    options = set(inspect.signature(_load_launcher().main.info.raw_f).parameters)
+    assert options - {f.name for f in fields(TrainingConfig)} == {"evaluate_only", "gpu", "cpu"}

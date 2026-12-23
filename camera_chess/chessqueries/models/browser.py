@@ -1,4 +1,4 @@
-"""Pieces shared by the browser exporters, scripts/export_onnx.py and scripts/export_litert.py.
+"""Pieces shared by the browser exporters, scripts/export_onnx.py and export/export_litert.py.
 
 Imports only torch and timm: the LiteRT exporter runs outside the project environment,
 without the data and config packages."""

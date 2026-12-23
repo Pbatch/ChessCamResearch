@@ -1,16 +1,3 @@
-# /// script
-# requires-python = "==3.12.*"
-# dependencies = [
-#   "litert-torch==0.11.1",
-#   "jax==0.7.2",
-#   "jaxlib==0.7.2",
-#   "timm==1.0.27",
-#   "torchao==0.17.0",
-#   "safetensors",
-#   "tflite==2.18.0",
-#   "loguru",
-# ]
-# ///
 """Export a ChessQueries safetensors checkpoint to a LiteRT (.tflite) model for LiteRT.js.
 
 Input uint8 ``(1, R, R, 4)`` RGBA, canvas ``ImageData.data`` as is (a quarter of the
@@ -31,9 +18,16 @@ The model is rewritten (numerically identical, see ChessQueries2D) so the whole 
 correctly on the LiteRT WebGPU delegate; the rewrite is checked against the original
 model before export.
 
-litert-torch pins its own torch, so this runs outside the project venv via its PEP 723
-inline metadata above (pinning jax/jaxlib==0.7.2 so GELU lowering doesn't emit vhlo.fma_v1):
-    uv run --no-project scripts/export_litert.py \
+With --int8 CALIBRATION (a .npy from scripts/make_calibration_images.py), the model is
+instead quantized fully to static INT8 (int8 weights per channel, int8 activations per
+tensor, calibrated on those images) with litert-torch's PT2E quantizer, for XNNPACK's int8
+kernels on the CPU. A CNN encoder's residual streams are channel-equalized first (see
+equalize_residual_streams): exact in float, and it keeps the stage-2 stream, whose channel
+ranges differ about 8x, from losing most of its precision to one per-tensor scale.
+
+litert-torch pins its own converter stack, so this runs in its own uv project, export/
+(see export/pyproject.toml), from the repo root:
+    uv run --project export python export/export_litert.py \
         checkpoints/lite-ft-chesscam-v2/lite-ft-chesscam-v2-last.safetensors \
         ../CameraChessWeb/public/chessqueries_lite.tflite
 """
@@ -58,7 +52,11 @@ import tflite
 from ai_edge_litert.interpreter import Interpreter
 from litert_torch.backend.composite import StableHLOCompositeBuilder
 from litert_torch.generative.quantize import quant_recipes
+from litert_torch.quantize import pt2e_quantizer
+from litert_torch.quantize.quant_config import QuantConfig
 from loguru import logger
+from torchao.quantization.pt2e import quantize_pt2e
+from torchao.quantization.pt2e.quantizer import QuantizationAnnotation
 
 from camera_chess.chessqueries.models.browser import RGBANormalize, bake_pos_embed
 from camera_chess.chessqueries.models.checkpoint import load_safetensors_model, read_safetensors_metadata
@@ -447,10 +445,88 @@ def set_input_uint8(path: Path) -> None:
     path.write_bytes(buf)
 
 
-def build_model(ckpt: Path) -> tuple[BrowserModel, int]:
-    """The browser wrapper around the checkpoint, attention rewritten for the GPU delegate."""
+def first_conv(block: nn.Module) -> nn.Conv2d:
+    """The conv that reads a timm MobileNet block's input"""
+    name = type(block).__name__
+    if name == "UniversalInvertedResidual":
+        return block.dw_start.conv if not isinstance(block.dw_start, nn.Identity) else block.pw_exp.conv
+    attr = {"EdgeResidual": "conv_exp", "ConvBnAct": "conv"}.get(name)
+    if attr is None:
+        raise ValueError(f"no known input conv in {name}")
+    return getattr(block, attr)
+
+
+def scale_input_channels(conv: nn.Conv2d, s: torch.Tensor) -> None:
+    """Multiply the weights that read input channel i by s[i]"""
+    if conv.groups == conv.in_channels and conv.groups > 1:  # depthwise: channel i in is channel i out
+        conv.weight.mul_(s.view(-1, 1, 1, 1))
+    else:
+        assert conv.groups == 1
+        conv.weight.mul_(s.view(1, -1, 1, 1))
+
+
+@torch.no_grad()
+def equalize_residual_streams(recognizer: ChessQueriesModel, images: torch.Tensor, batch: int = 32) -> None:
+    """Rescale each channel of every encoder stage's residual stream to the same range on `images`.
+
+    In timm's MobileNetV4 each stage starts with a block without a skip, whose output starts the
+    stage's residual stream; each later block adds its projection to it. Channel i of the stream is
+    divided by s[i] in every block's projection BatchNorm, and multiplied back by s[i] in every conv
+    that reads the stream: the next blocks, the next stage's first block, and the memory projection
+    if the stage is a feature level. Exact in float; per-channel INT8 weights are barely affected,
+    while the per-tensor INT8 activations stop spending their range on a few large channels."""
+    enc = recognizer.encoder
+    feature_stages = {
+        int(n.split(".")[1]): i for i, n in enumerate(enc.feature_info.module_name()) if n.startswith("blocks.")
+    }
+    stages = [
+        i
+        for i, stage in enumerate(enc.blocks)
+        if len(stage) > 1
+        and i + 1 < len(enc.blocks)
+        and all(type(b).__name__ == "UniversalInvertedResidual" for b in stage)
+        and not stage[0].has_skip
+        and all(b.has_skip for b in stage[1:])
+    ]
+    absmax: dict[int, torch.Tensor] = {}
+
+    def record(stage: int):
+        def hook(_module: nn.Module, _inputs: Any, out: torch.Tensor) -> None:
+            m = out.abs().amax(dim=(0, 2, 3))
+            absmax[stage] = torch.maximum(absmax[stage], m) if stage in absmax else m
+
+        return hook
+
+    handles = [b.register_forward_hook(record(i)) for i in stages for b in enc.blocks[i]]
+    normalize = RGBANormalize()
+    probe = normalize(images[:8])
+    before = recognizer(probe)
+    for start in range(0, len(images), batch):
+        enc(normalize(images[start : start + batch]))
+    for h in handles:
+        h.remove()
+    for i in stages:
+        s = (absmax[i] / absmax[i].max()).clamp(min=1e-3)
+        for b in enc.blocks[i]:
+            b.pw_proj.bn.weight.div_(s)
+            b.pw_proj.bn.bias.div_(s)
+        for b in list(enc.blocks[i])[1:] + [enc.blocks[i + 1][0]]:
+            scale_input_channels(first_conv(b), s)
+        if i in feature_stages:
+            scale_input_channels(recognizer.memory_proj[feature_stages[i]], s)
+        logger.info(f"equalized stage {i}'s stream: channel ranges spread {float(1 / s.min()):.1f}x")
+    diff = float((recognizer(probe) - before).abs().max())
+    logger.info(f"equalization: max |logit diff| {diff:.2e}")
+    assert diff < 1e-3
+
+
+def build_model(ckpt: Path, calibration: torch.Tensor | None = None) -> tuple[BrowserModel, int]:
+    """The browser wrapper around the checkpoint, attention rewritten for the GPU delegate.
+    With calibration images, a CNN encoder's residual streams are equalized for INT8."""
     resolution = int(read_safetensors_metadata(ckpt)["resolution"])
     recognizer = load_safetensors_model(ckpt, device="cpu").float()
+    if calibration is not None and not recognizer.is_vit:
+        equalize_residual_streams(recognizer, calibration)
     if recognizer.is_vit:
         grids = [bake_pos_embed(recognizer.encoder, resolution)]
     elif recognizer.fpn_fuse:
@@ -478,17 +554,70 @@ def build_model(ckpt: Path) -> tuple[BrowserModel, int]:
     return model, resolution
 
 
+def load_calibration(path: Path, resolution: int, count: int) -> torch.Tensor:
+    """`count` images (all if fewer) from a make_calibration_images.py .npy, as int32 RGBA"""
+    images = np.load(path)
+    assert images.dtype == np.uint8 and images.shape[1:] == (resolution, resolution, 4), images.shape
+    picked = np.random.default_rng(0).permutation(len(images))[:count]
+    return torch.from_numpy(images[np.sort(picked)].astype(np.int32))
+
+
+class Int8Quantizer(pt2e_quantizer.PT2EQuantizer):
+    """litert-torch's PT2E quantizer, plus the encoder's residual adds.
+
+    Its add annotator finds adds by their source_fn_stack metadata, which torch.export (2.14+) no
+    longer records, so no add is annotated, and each residual add runs in float between a
+    DEQUANTIZE and a QUANTIZE. Adds of two 4D (feature map) tensors are annotated here; the
+    decoder's adds feed float LayerNorms, so they are left float."""
+
+    def annotate(self, model: torch.fx.GraphModule) -> torch.fx.GraphModule:
+        model = super().annotate(model)
+        act = self.global_config.input_activation
+        for node in model.graph.nodes:
+            if node.target != torch.ops.aten.add.Tensor or "quantization_annotation" in node.meta:
+                continue
+            args = node.args[:2]
+            if all(isinstance(a, torch.fx.Node) and a.meta["val"].dim() == 4 for a in args):
+                node.meta["quantization_annotation"] = QuantizationAnnotation(
+                    input_qspec_map={a: act for a in args}, output_qspec=act, _annotated=True
+                )
+        return model
+
+
+def convert_int8(model: BrowserModel, sample: tuple[torch.Tensor], calibration: torch.Tensor) -> Any:
+    """Full static INT8 via PT2E: per-channel symmetric int8 weights, per-tensor int8 activations
+    observed on the calibration images. Ops the quantizer has no int8 pattern for (LayerNorm,
+    softmax, attention matmuls) stay float, with quantize/dequantize around them."""
+    quantizer = Int8Quantizer().set_global(pt2e_quantizer.get_symmetric_quantization_config(is_per_channel=True))
+    exported = torch.export.export(model, sample).module()
+    prepared = quantize_pt2e.prepare_pt2e(exported, quantizer)
+    with torch.no_grad():
+        for image in calibration:
+            prepared(image[None])
+    converted = quantize_pt2e.convert_pt2e(prepared, fold_quantize=False)
+    return litert_torch.convert(converted, sample, quant_config=QuantConfig(pt2e_quantizer=quantizer))
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     p.add_argument("checkpoint", type=Path)
     p.add_argument("output", type=Path)
+    p.add_argument("--int8", type=Path, metavar="CALIBRATION", help="full static INT8, calibrated on this .npy")
+    p.add_argument("--calibration-images", type=int, default=256, help="how many calibration images to use")
     args = p.parse_args()
     out: Path = args.output
 
-    model, resolution = build_model(args.checkpoint)
+    calibration = None
+    if args.int8 is not None:
+        resolution = int(read_safetensors_metadata(args.checkpoint)["resolution"])
+        calibration = load_calibration(args.int8, resolution, args.calibration_images)
+    model, resolution = build_model(args.checkpoint, calibration)
     sample = (random_image(resolution),)
     start = time.time()
-    edge = litert_torch.convert(model, sample, quant_config=quant_recipes.full_weight_only_recipe())
+    if calibration is not None:
+        edge = convert_int8(model, sample, calibration)
+    else:
+        edge = litert_torch.convert(model, sample, quant_config=quant_recipes.full_weight_only_recipe())
     out.parent.mkdir(parents=True, exist_ok=True)
     edge.export(str(out))
     set_input_uint8(out)

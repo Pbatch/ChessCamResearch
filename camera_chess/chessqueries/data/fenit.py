@@ -34,7 +34,9 @@ from PIL import Image
 from tqdm import tqdm
 
 from camera_chess.chessqueries.core import Board, Split
+from camera_chess.chessqueries.data import photo_sources
 from camera_chess.chessqueries.data.base import BoardSample, ChessDataset, DatasetName
+from camera_chess.chessqueries.data.photo_sources import match_placement, shrink
 from camera_chess.config import get_config
 
 DATASET_ID = "wpp9xnbcp6"
@@ -57,15 +59,7 @@ DOWNLOAD_WORKERS = 8
 
 def placement_from_name(name: str) -> str | None:
     """A photo's file name -> the piece placement it names, or None when it names none"""
-    m = NAME.fullmatch(Path(name).stem)
-    if m is None:
-        return None
-    placement = re.sub("[_-]", "/", m.group(1))
-    try:
-        chess.Board(f"{placement} w - - 0 1")
-    except ValueError:  # a rank that isn't eight squares
-        return None
-    return placement
+    return match_placement(NAME, name)
 
 
 def board_corners(label: str) -> list[tuple[float, float]] | None:
@@ -83,14 +77,8 @@ def board_corners(label: str) -> list[tuple[float, float]] | None:
 
 
 def crop_box(corners: list[tuple[float, float]], width: int, height: int) -> tuple[int, int, int, int]:
-    """(x0, y0, x1, y1) in pixels: the corners' bounding box, kept within the photo"""
-    xs, ys = [x * width for x, _ in corners], [y * height for _, y in corners]
-    return (
-        max(0, round(min(xs))),
-        max(0, round(min(ys))),
-        min(width, round(max(xs))),
-        min(height, round(max(ys))),
-    )
+    """(x0, y0, x1, y1) in pixels: the bounding box of normalised corners, kept within the photo"""
+    return photo_sources.crop_box([(x * width, y * height) for x, y in corners], width, height)
 
 
 def _squares_apart(a: str, b: str) -> int:
@@ -135,28 +123,15 @@ def assign_splits(groups: list[list[int]]) -> dict[int, Split]:
     return out
 
 
-def _sha256(path: Path) -> str:
-    h = hashlib.sha256()
-    with open(path, "rb") as f:
-        for block in iter(lambda: f.read(1 << 20), b""):
-            h.update(block)
-    return h.hexdigest()
-
-
 def _fetch(session: requests.Session, entry: dict, dest: Path) -> Path:
     """One listed file, downloaded once to ``dest`` and checked against the listing's SHA-256"""
-    expected = entry["content_details"]["sha256_hash"]
-    if dest.is_file() and _sha256(dest) == expected:
-        return dest
-    r = session.get(entry["content_details"]["download_url"], timeout=120)
-    r.raise_for_status()
-    if hashlib.sha256(r.content).hexdigest() != expected:
-        raise RuntimeError(f"SHA-256 mismatch for {entry['filename']}")
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    part = dest.with_name(dest.name + ".part")
-    part.write_bytes(r.content)
-    part.replace(dest)
-    return dest
+    details = entry["content_details"]
+    return photo_sources.fetch(
+        session,
+        details["download_url"],
+        dest,
+        is_valid=lambda data: hashlib.sha256(data).hexdigest() == details["sha256_hash"],
+    )
 
 
 def download(root: Path) -> list[tuple[Path, Path]]:
@@ -221,9 +196,7 @@ def build(root: Path | None = None) -> Path:
         image = f"images/{splits[i].value}/fenit_{i:03d}.jpg"
         with Image.open(path) as photo:
             crop = photo.convert("RGB").crop(box)
-        scale = min(1.0, MAX_SIDE / min(crop.size))
-        if scale < 1:
-            crop = crop.resize((round(crop.width * scale), round(crop.height * scale)), Image.Resampling.LANCZOS)
+        crop, scale = shrink(crop, MAX_SIDE)
         crop.save(root / image, format="JPEG", quality=JPEG_QUALITY)
         annotations.append(
             {

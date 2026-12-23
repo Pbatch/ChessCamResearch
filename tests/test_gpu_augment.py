@@ -7,14 +7,17 @@ import torch
 
 from camera_chess.chessqueries.data.gpu_augment import (
     GpuAugment,
+    SquareUint8Pair,
     _homography,
     colour_jitter,
+    resize_homographies,
     sample_homographies,
+    sample_jitter,
     square_uint8,
     warp,
 )
 from camera_chess.chessqueries.data.transforms import Augment, build_transform
-from camera_chess.chessqueries.train.lit import JointDataModule
+from camera_chess.chessqueries.train.lit import JointDataModule, TeacherStudentBatch
 
 
 def _image(size: int = 96, seed: int = 0) -> torch.Tensor:
@@ -82,7 +85,7 @@ def test_colour_jitter_stays_in_range_and_varies() -> None:
 
 
 def test_datamodule_hook_augments_only_in_training() -> None:
-    dm = JointDataModule((), resolution=32, batch_size=2, workers=0, augment=Augment.GEOMETRIC_MILD, gpu_augment=True)
+    dm = JointDataModule((), resolution=32, batch_size=2, workers=0, augment=Augment.GEOMETRIC_MILD)
     x = torch.full((2, 3, 32, 32), 128, dtype=torch.uint8)
     y = torch.zeros(2, 64, dtype=torch.long)
     dm.trainer = Mock(training=False)
@@ -132,3 +135,79 @@ def test_image_cache_redirects_matching_samples(tmp_path, monkeypatch) -> None:
         assert ds.samples[1].image_path == uncached_img
     finally:
         get_config.cache_clear()
+
+
+def _smooth_image(size: int) -> torch.Tensor:
+    """A low-frequency uint8 image, so resizing it barely changes it and two resize orders can be compared"""
+    ys, xs = torch.meshgrid(torch.linspace(0, 1, size), torch.linspace(0, 1, size), indexing="ij")
+    channels = [torch.sin(3 * xs + 1), torch.cos(2 * ys), torch.sin(2 * (xs + ys))]
+    return ((torch.stack(channels) + 1) * 127.5).round().to(torch.uint8)
+
+
+def test_resize_homographies_maps_pixel_centres_between_sizes() -> None:
+    torch.manual_seed(0)
+    h = sample_homographies(4, 96, 96, Augment.GEOMETRIC, "cpu")
+    moved = resize_homographies(h, (96, 96), (64, 64))
+    src = torch.rand(4, 10, 2) * 95
+
+    def apply(m, p):
+        q = torch.cat([p, torch.ones(*p.shape[:-1], 1)], -1) @ m.transpose(1, 2)
+        return q[..., :2] / q[..., 2:]
+
+    def to_small(p):
+        return (p + 0.5) * 64 / 96 - 0.5
+
+    assert torch.allclose(apply(moved, to_small(src)), to_small(apply(h, src)), atol=1e-3)
+
+
+def test_shared_jitter_draws_give_both_sizes_the_same_jitter() -> None:
+    torch.manual_seed(0)
+    big = torch.rand(8, 3, 1, 1).expand(8, 3, 32, 32)
+    small = big[..., :16, :16]
+    draws = sample_jitter(8, "cpu")
+    assert torch.allclose(colour_jitter(big, draws)[..., :16, :16], colour_jitter(small, draws))
+
+
+def test_forward_pair_gives_the_student_the_teachers_view_resized_once() -> None:
+    raw = _smooth_image(160)[None].expand(4, -1, -1, -1)
+    pair = SquareUint8Pair(96, 64)
+    teacher_u8, student_u8 = (torch.stack(t) for t in zip(*[pair(img) for img in raw]))
+    assert teacher_u8.shape[-1] == 96 and student_u8.shape[-1] == 64
+    torch.manual_seed(0)
+    xt, xs = GpuAugment(Augment.GEOMETRIC_MILD).forward_pair(teacher_u8, student_u8, train=True)
+    shrunk = torch.nn.functional.interpolate(xt, size=(64, 64), mode="bilinear", antialias=True)
+    inside = (xs.abs().sum(1) > 1e-3) & (shrunk.abs().sum(1) > 1e-3)
+    inside[:, :4], inside[:, -4:], inside[:, :, :4], inside[:, :, -4:] = False, False, False, False
+    # Same homography and jitter: away from the black fill's edge, the two views agree
+    assert (xs - shrunk).abs().amax(1)[inside].mean() < 0.05
+    # And the batch is really augmented
+    assert not torch.allclose(xs[0], xs[1])
+
+
+def test_datamodule_hook_pairs_teacher_and_student_batches() -> None:
+    dm = JointDataModule(
+        (),
+        resolution=48,
+        batch_size=2,
+        workers=0,
+        augment=Augment.GEOMETRIC_MILD,
+        student_resolution=32,
+    )
+    xt = torch.full((2, 3, 48, 48), 128, dtype=torch.uint8)
+    xs = torch.full((2, 3, 32, 32), 128, dtype=torch.uint8)
+    y = torch.zeros(2, 64, dtype=torch.long)
+    dm.trainer = Mock(training=True)
+    batch = dm.on_after_batch_transfer(([xt, xs], y), 0)
+    assert isinstance(batch, TeacherStudentBatch)
+    assert batch.teacher.shape[-1] == 48 and batch.student.shape[-1] == 32 and batch.labels is y
+    # Validation batches load at the student's size only and pass through as before
+    dm.trainer = Mock(training=False)
+    evaluated, labels = dm.on_after_batch_transfer((xs, y), 0)
+    assert evaluated.shape[-1] == 32 and labels is y
+
+
+def test_student_resolution_needs_a_live_teacher(tmp_path) -> None:
+    with pytest.raises(ValueError, match="teacher_cache"):
+        JointDataModule((), resolution=48, batch_size=2, workers=0, teacher_cache=tmp_path, student_resolution=32)
+    # The same size as the teacher's means no second copy
+    assert JointDataModule((), resolution=48, batch_size=2, workers=0, student_resolution=48).student_resolution is None

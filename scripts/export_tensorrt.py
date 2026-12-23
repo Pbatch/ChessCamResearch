@@ -5,7 +5,7 @@ Input ``image`` is uint8 ``(N, R, R, 4)`` RGBA, like the LiteRT model the web ap
 export (``--batch``): with every shape known, the shape arithmetic of DINOv3's RoPE folds away, which TensorRT needs to
 take the whole graph.
 
-Unlike scripts/export_litert.py, the graph is the original model, not the WebGPU rewrite: TensorRT runs it as is.
+Unlike export/export_litert.py, the graph is the original model, not the WebGPU rewrite: TensorRT runs it as is.
 The weights stay FP32; TensorRT builds an FP16 engine from them. The attention centroids are left out, as they only
 give the board's orientation.
 

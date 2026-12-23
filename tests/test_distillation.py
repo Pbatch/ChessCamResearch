@@ -2,15 +2,16 @@
 
 import copy
 
+import pytest
 import torch
 
-from camera_chess.chessqueries.train.lit import LitChessQueriesModel
+from camera_chess.chessqueries.train.lit import LitChessQueriesModel, TeacherStudentBatch
 
 CNN = "mobilenetv4_conv_small.e2400_r224_in1k"
 
 
 def _lit(teacher=None) -> LitChessQueriesModel:
-    return LitChessQueriesModel(encoder_name=CNN, freeze_encoder=False, teacher=teacher)
+    return LitChessQueriesModel(encoder_name=CNN, teacher=teacher)
 
 
 def test_teacher_stays_out_of_the_state_dict_and_hparams():
@@ -36,20 +37,6 @@ def test_distill_loss_is_zero_for_a_matching_teacher_and_trains_the_student():
     assert all(p.grad is None for p in lit._teacher[0].parameters())
 
 
-def test_a_larger_teacher_sees_the_full_batch_and_the_student_a_shrunk_one():
-    torch.manual_seed(0)
-    lit = LitChessQueriesModel(encoder_name=CNN, freeze_encoder=False, student_resolution=64).eval()
-    sizes = []
-    teacher = copy.deepcopy(lit.model).eval()
-    teacher.register_forward_pre_hook(lambda _, args: sizes.append(args[0].shape[-1]))
-    lit.model.register_forward_pre_hook(lambda _, args: sizes.append(args[0].shape[-1]))
-    lit._teacher.append(teacher)
-    x = torch.rand(2, 3, 128, 128)
-    loss = lit._distill_loss(lit(x), x)
-    assert sizes == [64, 128]
-    assert loss.item() >= 0
-
-
 def test_distill_loss_accepts_bfloat16_teacher():
     torch.manual_seed(0)
     lit = _lit().eval()
@@ -62,7 +49,7 @@ def test_distill_loss_accepts_bfloat16_teacher():
 
 def test_attn_distill_loss_zero_for_matching_teacher_and_trains_student():
     torch.manual_seed(0)
-    lit = LitChessQueriesModel(encoder_name=CNN, freeze_encoder=False, attn_distill_weight=1.0).eval()
+    lit = LitChessQueriesModel(encoder_name=CNN, attn_distill_weight=1.0).eval()
     lit._teacher.append(copy.deepcopy(lit.model).eval())
     x = torch.rand(2, 3, 64, 64)
     logits, weights = lit.model.forward_with_attention(x)
@@ -83,12 +70,38 @@ def test_attn_distill_loss_zero_for_matching_teacher_and_trains_student():
 
 def test_attn_distill_handles_larger_bfloat16_teacher():
     torch.manual_seed(0)
-    lit = LitChessQueriesModel(
-        encoder_name=CNN, freeze_encoder=False, attn_distill_weight=1.0, student_resolution=64
-    ).eval()
+    lit = LitChessQueriesModel(encoder_name=CNN, attn_distill_weight=1.0).eval()
     lit._teacher.append(copy.deepcopy(lit.model).to(dtype=torch.bfloat16).eval())
-    x = torch.rand(2, 3, 128, 128)
-    logits, weights = lit.model.forward_with_attention(lit._resize_for_student(x))
-    logit_kl, attn_kl = lit._distill_with_attention(logits, weights, x)
+    logits, weights = lit.model.forward_with_attention(torch.rand(2, 3, 64, 64))
+    logit_kl, attn_kl = lit._distill_with_attention(logits, weights, torch.rand(2, 3, 128, 128))
     assert logit_kl.dtype == torch.float32 and attn_kl.dtype == torch.float32
     assert torch.isfinite(logit_kl) and torch.isfinite(attn_kl) and attn_kl.item() >= 0
+
+
+@pytest.mark.parametrize("attn_distill_weight", [0.0, 1.0])
+def test_a_teacher_student_batch_sends_each_model_its_own_copy(attn_distill_weight):
+    torch.manual_seed(0)
+    lit = LitChessQueriesModel(encoder_name=CNN, attn_distill_weight=attn_distill_weight).eval()
+    sizes = []
+    teacher = copy.deepcopy(lit.model).eval()
+    teacher.encoder.register_forward_pre_hook(lambda _, args: sizes.append(("teacher", args[0].shape[-1])))
+    lit.model.encoder.register_forward_pre_hook(lambda _, args: sizes.append(("student", args[0].shape[-1])))
+    lit._teacher.append(teacher)
+    batch = TeacherStudentBatch(
+        student=torch.rand(2, 3, 64, 64),
+        labels=torch.zeros(2, 64, dtype=torch.long),
+        teacher=torch.rand(2, 3, 128, 128),
+    )
+    loss = lit.training_step(batch, 0)
+    assert torch.isfinite(loss)
+    # Neither copy is resized again on the way in
+    assert sizes == [("student", 64), ("teacher", 128)]
+
+
+def test_a_teacher_student_batch_without_a_teacher_is_refused():
+    lit = _lit()
+    batch = TeacherStudentBatch(
+        student=torch.rand(1, 3, 64, 64), labels=torch.zeros(1, 64, dtype=torch.long), teacher=torch.rand(1, 3, 64, 64)
+    )
+    with pytest.raises(ValueError, match="live teacher"):
+        lit.training_step(batch, 0)

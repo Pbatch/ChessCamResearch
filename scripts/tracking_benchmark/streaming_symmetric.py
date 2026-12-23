@@ -17,6 +17,7 @@ import argparse
 import json
 import math
 import time
+import zlib
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -195,6 +196,88 @@ class StreamReplay:
     def is_users(self, ply: int) -> bool:
         return ("white" if ply % 2 == 0 else "black") == self.color
 
+    def reset_streak(self) -> None:
+        self.streak, self.streak_san = 0, None
+
+    def catch_up(self, t: float, truth: list[str], times: np.ndarray, ply_cands: list[PackedCandidates]) -> None:
+        """Take the moves due by time ``t``: the opponent's, and the user's once the next move has been played"""
+        while self.held < len(truth):
+            if self.is_users(self.held):
+                if self.held + 1 < len(truth) and t >= times[self.held + 1]:
+                    self.held += 1
+                    continue
+                break
+            prev = -math.inf if self.held == 0 else self.sent_at.get(self.held - 1, math.inf)
+            due = min(times[self.held], max(times[self.held] - DEFAULT_LEAD, prev))
+            if t < due:
+                break
+            target = truth[: self.held + 1]
+            if self.local_history[: len(target)] != target:
+                self.local_history = list(target)
+                self.game_ply = len(self.local_history)
+                self.done_this_turn = False
+                self.pc = ply_cands[self.game_ply]
+                self.reset_streak()
+            self.held += 1
+
+    def is_waiting(self) -> bool:
+        """Whether there is no user move to look for"""
+        return self.done_this_turn or not self.is_users(self.game_ply) or len(self.pc.sans) <= 1
+
+    def observe(self, cand_probs: np.ndarray, t: float, truth: list[str]) -> None:
+        """Send the likeliest move once it has been over tau for more than ``hold`` frames in a row"""
+        move_start = 2 if self.pc.has_behind else 1
+        if move_start >= len(self.pc.sans):
+            return
+        best = move_start + int(np.argmax(cand_probs[move_start:]))
+        if cand_probs[best] < self.tau:
+            self.reset_streak()
+            return
+        san = self.pc.sans[best]
+        assert san is not None
+        self.streak = self.streak + 1 if san == self.streak_san else 1
+        self.streak_san = san
+        if self.streak <= self.hold:
+            return
+        self.reset_streak()
+        ply = len(self.local_history)
+        accepted = ply < len(truth) and ply == self.held and self.local_history == truth[:ply]
+        self.local_history.append(san)
+        self.sends.append({"ply": ply, "san": san, "time": t, "accepted": accepted, "prob": float(cand_probs[best])})
+        self.done_this_turn = True
+        if accepted:
+            self.sent_at[ply] = t
+            self.held += 1
+
+    def score(self, truth: list[str], times: np.ndarray, min_gap: float) -> dict[str, Any]:
+        """Right, wrong and unsent moves, over the user's plies that lasted at least ``min_gap`` seconds"""
+        scorable = {
+            p
+            for p in range(len(truth))
+            if self.is_users(p) and (p == len(truth) - 1 or times[p + 1] - times[p] >= min_gap)
+        }
+        right = 0
+        wrong = 0
+        delays = []
+        for s in self.sends:
+            if s["accepted"] and s["ply"] < len(truth) and s["san"] == truth[s["ply"]]:
+                if s["ply"] in scorable:
+                    right += 1
+                    delays.append(round(s["time"] - float(times[s["ply"]]), 3))
+            elif s["ply"] < len(truth):
+                wrong += 1
+        unsent = len(scorable) - right
+        return {
+            "color": self.color,
+            "userPlies": len(scorable),
+            "rightMoves": right,
+            "wrongMoves": wrong,
+            "unsentMoves": unsent,
+            "perfect": (wrong == 0 and unsent == 0),
+            "delays": delays,
+            "sends": self.sends,
+        }
+
 
 def _augment_turn_fps(s: TurnSample, fps: float, rng: np.random.Generator) -> tuple[TurnSample, np.ndarray]:
     """Subsample a turn to simulate 4 fps, 2 fps, or irregular variable FPS, returning (new_sample, dt_arr)."""
@@ -348,6 +431,43 @@ def train_model(
     return model.eval()
 
 
+def frame_drop_seed(channel: str, name: str) -> int:
+    """A game's seed, the same in every process (unlike ``hash``, which Python salts per process for strings)"""
+    return zlib.crc32(f"{channel}/{name}".encode())
+
+
+def select_frames(
+    n: int, times: np.ndarray, fps: float, lead_in: float, stride: int = 1, drop: float = 0.0, seed: int = 0
+) -> np.ndarray:
+    """The frames of a game to replay: from ``lead_in`` seconds before its first move to just after its last, every
+    ``stride``-th one, less a random ``drop`` share of them, the same ones for the same ``seed``"""
+    start = math.ceil(max(0.0, times[0] - lead_in) * fps)
+    end = min(n, math.floor((times[-1] + DEFAULT_TAIL) * fps) + 1)
+    frames = np.arange(start, end, stride, dtype=np.int64)
+    if drop > 0.0 and len(frames) > 1:
+        keep = np.random.default_rng(seed).random(len(frames)) >= drop
+        keep[0] = True
+        frames = frames[keep]
+    return frames
+
+
+def candidates_by_ply(truth: list[str]) -> list[PackedCandidates]:
+    """The candidates before the first move and after every ply"""
+    board = chess.Board()
+    out = [build_candidates(board, None)]
+    for san in truth:
+        prev = board.copy()
+        board.push_san(san)
+        out.append(build_candidates(board, prev))
+    return out
+
+
+def candidate_tensors(pc: PackedCandidates, device: torch.device) -> tuple[torch.Tensor, ...]:
+    """One position's candidates as a batch of 1, in the order score_candidates takes them"""
+    arrays = (pc.root, pc.sq, pc.lbl, pc.valid, in_move_mask(pc), pc.count, pc.kind, pc.is_special)
+    return tuple(torch.from_numpy(a).unsqueeze(0).to(device) for a in arrays)
+
+
 @torch.inference_mode()
 def replay_play_symmetric(
     model: SymmetricSquareScorer,
@@ -365,20 +485,11 @@ def replay_play_symmetric(
 
     for g in games:
         probs, truth, times = load_game_probs(g)
-        n = len(probs)
-        start = max(0.0, times[0] - lead_in)
         end = times[-1] + DEFAULT_TAIL
-        start_i = math.ceil(start * fps)
-        end_i = min(n, math.floor(end * fps) + 1)
-
-        frame_idxs = np.arange(start_i, end_i, eval_stride, dtype=np.int64)
-        if eval_drop > 0.0 and len(frame_idxs) > 1:
-            # Deterministic per-game frame drops so A/B comparisons see the exact same dropped frames
-            seed = abs(hash((g.channel, g.name))) % (2**32)
-            drng = np.random.default_rng(seed)
-            keep_m = drng.random(len(frame_idxs)) >= eval_drop
-            keep_m[0] = True
-            frame_idxs = frame_idxs[keep_m]
+        # Seeded per game, so A/B comparisons see the exact same dropped frames
+        frame_idxs = select_frames(
+            len(probs), times, fps, lead_in, eval_stride, eval_drop, frame_drop_seed(g.channel, g.name)
+        )
 
         dt_np = np.zeros(len(frame_idxs), dtype=np.float32)
         dt_np[1:] = np.diff(frame_idxs).astype(np.float32) / float(fps)
@@ -387,29 +498,8 @@ def replay_play_symmetric(
         dt_tensor = torch.from_numpy(dt_np).unsqueeze(0).to(device) if model.use_dt else None
         h_game, _ = model.encode_cells(p_tensor, dt=dt_tensor)
 
-        true_boards = [chess.Board()]
-        for san in truth:
-            b = true_boards[-1].copy()
-            b.push_san(san)
-            true_boards.append(b)
-        ply_cands = [
-            build_candidates(true_boards[p], true_boards[p - 1] if p > 0 else None) for p in range(len(truth) + 1)
-        ]
-
-        pc_tensors: dict[int, tuple[torch.Tensor, ...]] = {}
-        for pc in ply_cands:
-            im = in_move_mask(pc)
-            pc_tensors[id(pc)] = (
-                torch.from_numpy(pc.root).unsqueeze(0).to(device),
-                torch.from_numpy(pc.sq).unsqueeze(0).to(device),
-                torch.from_numpy(pc.lbl).unsqueeze(0).to(device),
-                torch.from_numpy(pc.valid).unsqueeze(0).to(device),
-                torch.from_numpy(im).unsqueeze(0).to(device),
-                torch.from_numpy(pc.count).unsqueeze(0).to(device),
-                torch.from_numpy(pc.kind).unsqueeze(0).to(device),
-                torch.from_numpy(pc.is_special).unsqueeze(0).to(device),
-            )
-
+        ply_cands = candidates_by_ply(truth)
+        pc_tensors = {id(pc): candidate_tensors(pc, device) for pc in ply_cands}
         replays = [
             StreamReplay(c, tau, ply_cands[0], h) for c in ("white", "black") for h in holds for tau in thresholds
         ]
@@ -419,107 +509,24 @@ def replay_play_symmetric(
             if t > end:
                 break
 
-            active: list[StreamReplay] = []
-            for r in replays:
-                while r.held < len(truth):
-                    if r.is_users(r.held):
-                        if r.held + 1 < len(truth) and t >= times[r.held + 1]:
-                            r.held += 1
-                            continue
-                        break
-                    prev = -math.inf if r.held == 0 else r.sent_at.get(r.held - 1, math.inf)
-                    due = min(times[r.held], max(times[r.held] - DEFAULT_LEAD, prev))
-                    if t < due:
-                        break
-                    target_hist = truth[: r.held + 1]
-                    if not (
-                        len(r.local_history) >= len(target_hist) and r.local_history[: len(target_hist)] == target_hist
-                    ):
-                        r.local_history = list(target_hist)
-                        r.game_ply = len(r.local_history)
-                        r.done_this_turn = False
-                        r.pc = ply_cands[r.game_ply]
-                        r.streak, r.streak_san = 0, None
-                    r.held += 1
-
-                waiting = r.done_this_turn or (not r.is_users(r.game_ply))
-                if waiting or len(r.pc.sans) <= 1:
-                    r.streak, r.streak_san = 0, None
-                    continue
-                active.append(r)
-
-            if not active:
-                continue
-
+            # Replays at the same position share one scoring pass
             groups: dict[int, list[StreamReplay]] = {}
-            for r in active:
-                groups.setdefault(id(r.pc), []).append(r)
+            for r in replays:
+                r.catch_up(t, truth, times, ply_cands)
+                if r.is_waiting():
+                    r.reset_streak()
+                else:
+                    groups.setdefault(id(r.pc), []).append(r)
 
-            p_f = p_tensor[:, offset : offset + 1]
-            h_f = h_game[:, offset : offset + 1]
-
-            for pc_id, grp in groups.items():
-                root_t, sq_t, lbl_t, val_t, im_t, cnt_t, kind_t, spec_t = pc_tensors[pc_id]
-                logits = model.score_candidates(p_f, h_f, root_t, sq_t, lbl_t, val_t, im_t, cnt_t, kind_t, spec_t)
-                cp = F.softmax(logits[0, 0], dim=-1).cpu().numpy()
-
-                for r in grp:
-                    pc = r.pc
-                    move_start = 2 if pc.has_behind else 1
-                    if move_start < len(pc.sans):
-                        best_m = move_start + int(np.argmax(cp[move_start:]))
-                        if cp[best_m] < r.tau:
-                            r.streak, r.streak_san = 0, None
-                            continue
-                        san = pc.sans[best_m]
-                        assert san is not None
-                        r.streak = r.streak + 1 if san == r.streak_san else 1
-                        r.streak_san = san
-                        if r.streak > r.hold:
-                            r.streak, r.streak_san = 0, None
-                            r.local_history.append(san)
-                            ply = len(r.local_history) - 1
-                            accepted = (ply < len(truth)) and (ply == r.held) and (r.local_history[:ply] == truth[:ply])
-                            r.sends.append(
-                                {"ply": ply, "san": san, "time": t, "accepted": accepted, "prob": float(cp[best_m])}
-                            )
-                            r.done_this_turn = True
-                            if accepted:
-                                r.sent_at[ply] = t
-                                r.held += 1
+            frame = slice(offset, offset + 1)
+            for pc_id, group in groups.items():
+                logits = model.score_candidates(p_tensor[:, frame], h_game[:, frame], *pc_tensors[pc_id])
+                cand_probs = F.softmax(logits[0, 0], dim=-1).cpu().numpy()
+                for r in group:
+                    r.observe(cand_probs, t, truth)
 
         for r in replays:
-            scorable = {
-                p
-                for p in range(len(truth))
-                if r.is_users(p) and (p == len(truth) - 1 or times[p + 1] - times[p] >= min_gap)
-            }
-            right = 0
-            wrong = 0
-            delays = []
-            for s in r.sends:
-                if s["accepted"] and s["ply"] < len(truth) and s["san"] == truth[s["ply"]]:
-                    if s["ply"] in scorable:
-                        right += 1
-                        delays.append(round(s["time"] - float(times[s["ply"]]), 3))
-                elif s["ply"] < len(truth):
-                    wrong += 1
-            user_plies = len(scorable)
-            unsent = user_plies - right
-            results[(r.hold, r.tau)].append(
-                {
-                    "channel": g.channel,
-                    "game": g.name,
-                    "color": r.color,
-                    "userPlies": user_plies,
-                    "rightMoves": right,
-                    "wrongMoves": wrong,
-                    "unsentMoves": unsent,
-                    "perfect": (wrong == 0 and unsent == 0),
-                    "delays": delays,
-                    "sends": r.sends,
-                }
-            )
+            results[(r.hold, r.tau)].append({"channel": g.channel, "game": g.name, **r.score(truth, times, min_gap)})
     return results
 
 

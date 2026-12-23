@@ -38,7 +38,7 @@ from camera_chess.chessqueries.models.checkpoint import (
     read_safetensors_metadata,
 )
 from camera_chess.chessqueries.models.chessqueries_model import ChessQueriesModel, HeadType, encoder_stride
-from camera_chess.chessqueries.train.lit import JointDataModule, LitChessQueriesModel, Schedule
+from camera_chess.chessqueries.train.lit import JointDataModule, LitChessQueriesModel
 from camera_chess.chessqueries.train.teacher_cache import (
     build_teacher_cache,
     cache_is_complete,
@@ -99,7 +99,7 @@ RESUME_FIXED = (
 class TrainingConfig:
     """Defaults train the v4 Stage 1 recipe: MobileNetV4-Conv-M at 320px with FPN fusion and
     half-FFN decoder (ab2) + differential LR (3e-4 encoder / 1e-3 decoder, unfreeze at epoch 2,
-    ab4) on all 12 datasets, with logit + spatial attention distillation."""
+    ab4) on all datasets, with logit + spatial attention distillation."""
 
     dataset: str
     run_name: str
@@ -118,8 +118,6 @@ class TrainingConfig:
     unfreeze_epoch: int = 2
     lr_floor: float = 0.001
     augment: Augment = Augment.GEOMETRIC_MILD
-    # Augment on the GPU per batch; loader workers on CPU then only decode and resize
-    gpu_augment: bool = True
     head_type: HeadType = HeadType.QUERY
     decoder_layers: int = 4
     decoder_ff_mult: int = 2
@@ -171,8 +169,6 @@ class TrainingConfig:
             raise ValueError("Use non-negative distillation weights and a positive temperature")
         if not 0.0 <= self.dataset_balance_alpha <= 1.0:
             raise ValueError("dataset_balance_alpha must be in [0, 1]")
-        if self.teacher_cache and self.attn_distill_weight > 0 and not self.gpu_augment:
-            raise ValueError("teacher_cache with attention distillation requires gpu_augment=True")
 
     def sources(self) -> tuple[DatasetName, ...]:
         return tuple(DatasetName(name.strip()) for name in self.datasets.split(",") if name.strip())
@@ -334,8 +330,8 @@ class ChessQueriesTrainingJob:
             raise ValueError(f"{checkpoint} has a per-epoch LR schedule, so it can't be resumed per batch")
 
     def teacher(self) -> tuple[ChessQueriesModel, int] | None:
-        """The frozen teacher and the input size it takes, which may be larger than the run's: the batches are then
-        loaded and augmented at the teacher's size, and the student sees them shrunk to its own"""
+        """The frozen teacher and the input size it takes, which may be larger than the run's: training images are
+        then loaded at both sizes and augmented as one view, so each model sees a single resize of the image"""
         if not self.config.distill_from:
             return None
         path = self.root / self.config.distill_from.lstrip("/")
@@ -434,23 +430,23 @@ class ChessQueriesTrainingJob:
                 config.batch_size,
                 config.workers,
                 augment=config.augment,
-                gpu_augment=config.gpu_augment,
                 image_cache=self.image_cache,
                 teacher_cache=local_cache,
                 cache_attn=want_attn,
                 expected_attn_size=attn_grid,
                 dataset_balance_alpha=config.dataset_balance_alpha,
+                # With a larger teacher, each image also loads at the student's size, so the student is not shown
+                # the teacher's batch shrunk a second time
+                student_resolution=config.resolution if load_resolution != config.resolution else None,
             )
             model = LitChessQueriesModel(
                 encoder_name=config.encoder,
-                freeze_encoder=False,
                 decoder_layers=config.decoder_layers,
                 decoder_ff_mult=config.decoder_ff_mult,
                 fpn_fuse=config.fpn_fuse,
                 lr=config.learning_rate * config.lr_factor(),
                 encoder_lr=config.encoder_learning_rate * config.lr_factor(),
                 weight_decay=config.weight_decay,
-                lr_schedule=Schedule.COSINE,
                 warmup_epochs=config.warmup_epochs,
                 unfreeze_epoch=config.unfreeze_epoch,
                 lr_floor=config.lr_floor,
@@ -459,7 +455,6 @@ class ChessQueriesTrainingJob:
                 distill_weight=config.distill_weight,
                 distill_temperature=config.distill_temperature,
                 attn_distill_weight=config.attn_distill_weight,
-                student_resolution=config.resolution if load_resolution != config.resolution else None,
             )
             if weights is not None:
                 model.model.load_state_dict(load_safetensors_model(weights).float().state_dict())
