@@ -25,11 +25,11 @@ from camera_chess.config import get_config
 REPO_ROOT = Path(__file__).resolve().parents[1]
 ROOT = REPO_ROOT / "outputs" / "local-training"
 DEFAULT_IMAGE_CACHE = REPO_ROOT / "dist" / ".pack-cache" / "644-q95"
-# The app model's recipe (data/modal-runs, run mnv4-conv-m-320-kd-v5), less what a fine-tune changes
+# The app model's recipe (data/modal-runs, run mnv4-conv-m-320-kd-v5), less what a fine-tune changes.
+# The datasets are left to TrainingConfig's default, which is all of them, as Stage 1 requires
 RECIPE: dict[str, Any] = {
     "resolution": 320,
     "encoder": "mobilenetv4_conv_medium.e250_r384_in12k_ft_in1k",
-    "datasets": "chessred,chesscog,chesscam,slcc,synthetic,yunker,cvchess,digitizer,fenit,samryan",
     "lr_scaling": "sqrt",
     "weight_decay": 0.05,
     "unfreeze_epoch": 0,
